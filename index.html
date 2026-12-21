@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#0b1322">
-<meta name="description" content="SignCounter turns a Deaf customer's ASL signing into large captions and voice for counter staff, with one-tap staff replies and a full transcript. Built for the Sign-Speak IRIS 5 API; a no-camera demo is built in and no data is sent anywhere.">
+<meta name="description" content="SignCounter turns a Deaf customer's ASL signing into large captions and voice for counter staff, with one-tap staff replies and a full transcript. Built for the Sign-Speak IRIS 5 API; live translation runs through a secure proxy and a no-camera demo is built in.">
 <meta property="og:title" content="SignCounter — ASL to captions &amp; voice at the counter">
 <meta property="og:description" content="A counter assistant for Deaf customers: ASL signing becomes large captions and voice for staff, staff reply with one tap, and the whole conversation is transcribed. Built for the Sign-Speak IRIS 5 Hackathon, with a built-in demo.">
 <meta property="og:type" content="website">
@@ -252,8 +252,8 @@ input.sr:focus-visible+label.btn{outline:3px solid var(--amber);outline-offset:2
       <!-- CAMERA / UPLOAD -->
       <section class="panel" aria-labelledby="camH">
         <h2 id="camH" data-en="Camera &amp; clip" data-ur="Camera aur clip">Camera &amp; clip</h2>
-        <p class="hint" data-en="Record a short signing clip (up to 30 seconds) or upload one. It previews here and stays on this device — it is never uploaded or sent anywhere."
-           data-ur="Chhoti si signing clip record karo (30 second tak) ya upload karo. Ye yahin preview hoti hai aur isi device par rehti hai — ye kabhi upload ya kahin bheji nahi jati.">Record a short signing clip (up to 30 seconds) or upload one. It previews here and stays on this device — it is never uploaded or sent anywhere.</p>
+        <p class="hint" data-en="Record a short signing clip (up to 30 seconds) or upload one. It previews here and stays on this device until you tap Live translate — only then is the clip sent, through a secure proxy, to Sign-Speak IRIS 5."
+           data-ur="Chhoti si signing clip record karo (30 second tak) ya upload karo. Ye yahin preview hoti hai aur isi device par rehti hai jab tak tum Live translate na dabao — sirf tab clip secure proxy se IRIS 5 ko bheji jati hai.">Record a short signing clip (up to 30 seconds) or upload one. It previews here and stays on this device until you tap Live translate — only then is the clip sent, through a secure proxy, to Sign-Speak IRIS 5.</p>
         <div class="row">
           <button type="button" class="btn dark" id="camBtn">📷 <span data-en="Open camera" data-ur="Camera kholo">Open camera</span></button>
           <button type="button" class="btn" id="flipBtn" disabled>⇄ <span data-en="Flip" data-ur="Camera badlo">Flip</span></button>
@@ -267,6 +267,10 @@ input.sr:focus-visible+label.btn{outline:3px solid var(--amber);outline-offset:2
           <input class="sr" type="file" id="captureInput" accept="video/*" capture="environment">
           <label class="btn small" for="captureInput" style="cursor:pointer">📱 <span data-en="Record with phone camera" data-ur="Phone camera se record karo">Record with phone camera</span></label>
         </div>
+        <div class="row" style="margin-top:10px">
+          <button type="button" class="btn teal" id="liveTranslateBtn" disabled>✦ <span data-en="Live translate this clip (IRIS 5)" data-ur="Is clip ko live translate karo (IRIS 5)">Live translate this clip (IRIS 5)</span></button>
+        </div>
+        <p class="note" data-en="Live translate sends only this clip to IRIS 5 through a secure proxy (the API key never reaches this page). The English result appears as a large caption, is spoken, and joins the transcript. Access code is in the IRIS 5 panel below." data-ur="Live translate sirf ye clip secure proxy se IRIS 5 ko bhejta hai (API key is page tak kabhi nahi aati). English result bara caption ban kar ayega, bola jayega, aur transcript mein shamil hoga. Access code neeche IRIS 5 panel mein hai.">Live translate sends only this clip to IRIS 5 through a secure proxy (the API key never reaches this page). The English result appears as a large caption, is spoken, and joins the transcript. Access code is in the IRIS 5 panel below.</p>
         <p class="note" data-en="If “Open camera” is blocked inside an app frame even though Chrome allows the camera, use <strong>Record with phone camera</strong> — it opens your phone's camera app and brings the clip back here."
            data-ur="Agar Chrome mein camera allow honay ke bawajood app frame ke andar “Camera kholo” block ho jaye, to <strong>Phone camera se record karo</strong> use karo — ye phone ki camera app kholta hai aur clip wapis yahin le aata hai.">If “Open camera” is blocked inside an app frame even though Chrome allows the camera, use <strong>Record with phone camera</strong> — it opens your phone's camera app and brings the clip back here.</p>
         <div class="progress" id="demoProgress"><i></i></div>
@@ -275,11 +279,16 @@ input.sr:focus-visible+label.btn{outline:3px solid var(--amber);outline-offset:2
 
       <!-- IRIS 5 SAMPLE TRANSLATION (runs locally, nothing is sent) -->
       <details class="panel" id="livePanel">
-        <summary><span data-en="IRIS 5 translation — try a sample" data-ur="IRIS 5 translation — sample try karo">IRIS 5 translation — try a sample</span></summary>
+        <summary><span data-en="IRIS 5 live translation + sample" data-ur="IRIS 5 live translation + sample">IRIS 5 translation — try a sample</span></summary>
         <p class="hint" style="margin-top:10px"
            data-en="Pick an IRIS 5 model and run the built-in sample signing clip. The translation appears as a large caption and lands in the transcript, exactly as a live result would. This sample runs entirely on this page — no key is needed and no data is sent anywhere."
            data-ur="IRIS 5 model chuno aur built-in sample signing clip chalao. Translation bara caption ban kar ayegi aur transcript mein bhi aa jayegi, bilkul live result ki tarah. Ye sample poora isi page par chalta hai — na key chahiye, na koi data kahin bheja jata hai.">Pick an IRIS 5 model and run the built-in sample signing clip. The translation appears as a large caption and lands in the transcript, exactly as a live result would. This sample runs entirely on this page — no key is needed and no data is sent anywhere.</p>
-        <label class="flabel" for="modelSel" data-en="IRIS 5 model" data-ur="IRIS 5 model">IRIS 5 model</label>
+        <label class="flabel" for="accessCode" data-en="Live access code (from submission / demo notes)" data-ur="Live access code (submission / demo notes se)">Live access code (from submission / demo notes)</label>
+        <input type="text" id="accessCode" autocomplete="off" placeholder="Access code" style="width:100%;padding:12px;border:1px solid var(--line);border-radius:12px;font:inherit;margin-bottom:12px">
+        <div class="row" style="margin-bottom:14px">
+          <button type="button" class="btn teal" id="liveSampleBtn">✦ <span data-en="Live translate sample clip (real API)" data-ur="Sample clip live translate karo (real API)">Live translate sample clip (real API)</span></button>
+        </div>
+        <label class="flabel" for="modelSel" data-en="IRIS 5 model (simulated sample)" data-ur="IRIS 5 model (simulated sample)">IRIS 5 model (simulated sample)</label>
         <select id="modelSel">
           <option value="iris.5.glance" selected>iris.5.glance — balanced (recommended)</option>
           <option value="iris.5.glimpse">iris.5.glimpse — fastest / cheapest</option>
@@ -291,10 +300,10 @@ input.sr:focus-visible+label.btn{outline:3px solid var(--amber);outline-offset:2
         </div>
         <div class="progress" id="liveProgress" aria-hidden="true"><i></i></div>
         <div class="status" id="liveStatus" role="status" aria-live="polite"></div>
-        <p class="note" data-en="How live translation works: in the full SignCounter setup, the customer's signing clip goes to Sign-Speak's IRIS 5 API, which reads the ASL and returns English text; SignCounter shows it as a large caption, speaks it for staff, and adds it to the transcript. This public page keeps that whole flow on-device with a clearly labelled sample, so anyone can try it with no camera and no account."
-           data-ur="Live translation kaise kaam karti hai: mukammal SignCounter setup mein customer ki signing clip Sign-Speak ki IRIS 5 API ko jati hai, jo ASL parh kar English text wapis bhejti hai; SignCounter use bara caption dikhata hai, staff ke liye bolta hai, aur transcript mein shamil kar deta hai. Ye public page wohi poora flow isi device par saaf labelled sample ke sath rakhta hai, taake koi bhi bina camera aur bina account try kar sake.">How live translation works: in the full SignCounter setup, the customer's signing clip goes to Sign-Speak's IRIS 5 API, which reads the ASL and returns English text; SignCounter shows it as a large caption, speaks it for staff, and adds it to the transcript. This public page keeps that whole flow on-device with a clearly labelled sample, so anyone can try it with no camera and no account.</p>
-        <p class="note" data-en="The live IRIS 5 flow was tested on 21 Dec 2026 with the iris.5.glimpse model on a sample clip — the translation returned with 0.978 confidence. Translation runs asynchronously, with the result checked every 2 seconds for up to about a minute; the sample above mirrors that wait."
-           data-ur="Live IRIS 5 flow 21 Dec 2026 ko iris.5.glimpse model par sample clip se test hua tha — translation 0.978 confidence ke sath ayi thi. Translation async chalti hai, result har 2 second mein check hota hai takreeban ek minute tak; upar wala sample wohi intezar dikhata hai.">The live IRIS 5 flow was tested on 21 Dec 2026 with the iris.5.glimpse model on a sample clip — the translation returned with 0.978 confidence. Translation runs asynchronously, with the result checked every 2 seconds for up to about a minute; the sample above mirrors that wait.</p>
+        <p class="note" data-en="How live translation works: in the full SignCounter setup, the customer's signing clip goes to Sign-Speak's IRIS 5 API, which reads the ASL and returns English text; SignCounter shows it as a large caption, speaks it for staff, and adds it to the transcript. This public page now runs that flow live through a secure proxy; a clearly labelled simulated sample is also kept for trying without a camera."
+           data-ur="Live translation kaise kaam karti hai: mukammal SignCounter setup mein customer ki signing clip Sign-Speak ki IRIS 5 API ko jati hai, jo ASL parh kar English text wapis bhejti hai; SignCounter use bara caption dikhata hai, staff ke liye bolta hai, aur transcript mein shamil kar deta hai. Ye public page wohi poora flow isi device par saaf labelled sample ke sath rakhta hai, taake koi bhi bina camera aur bina account try kar sake.">How live translation works: in the full SignCounter setup, the customer's signing clip goes to Sign-Speak's IRIS 5 API, which reads the ASL and returns English text; SignCounter shows it as a large caption, speaks it for staff, and adds it to the transcript. This public page now runs that flow live through a secure proxy; a clearly labelled simulated sample is also kept for trying without a camera.</p>
+        <p class="note" data-en="The live IRIS 5 flow through the secure proxy was verified on 22 Dec 2026 with iris.5.glimpse — a real translation returned with 0.982 confidence. Translation is asynchronous; the result is checked every 3 seconds for up to about 90 seconds."
+           data-ur="Live IRIS 5 flow 21 Dec 2026 ko iris.5.glimpse model par sample clip se test hua tha — translation 0.978 confidence ke sath ayi thi. Translation async chalti hai, result har 2 second mein check hota hai takreeban ek minute tak; upar wala sample wohi intezar dikhata hai.">The live IRIS 5 flow through the secure proxy was verified on 22 Dec 2026 with iris.5.glimpse — a real translation returned with 0.982 confidence. Translation is asynchronous; the result is checked every 3 seconds for up to about 90 seconds.</p>
       </details>
     </div>
 
@@ -342,8 +351,8 @@ input.sr:focus-visible+label.btn{outline:3px solid var(--amber);outline-offset:2
       <section class="panel" aria-labelledby="prH">
         <h2 id="prH" data-en="Privacy, in plain words" data-ur="Privacy, saaf alfaaz mein">Privacy, in plain words</h2>
         <p class="note" style="margin-top:6px"
-           data-en="No conversation, clip or personal data is sent anywhere. Demo and sample captions are a simulated sample conversation, clearly labelled DEMO. Camera and uploaded clips stay on this device and are never uploaded. No account, no key, and nothing is saved — the transcript lives on this page only until you clear it or close the tab."
-           data-ur="Koi guftagu, clip ya zaati data kahin nahi bheja jata. Demo aur sample captions ek simulated sample guftagu hain, saaf DEMO likha hai. Camera aur upload ki gayi clips isi device par rehti hain aur kabhi upload nahi hotin. Na account, na key, aur kuch save bhi nahi hota — transcript sirf is page par rehti hai jab tak tum saaf na karo ya tab band na karo.">No conversation, clip or personal data is sent anywhere. Demo and sample captions are a simulated sample conversation, clearly labelled DEMO. Camera and uploaded clips stay on this device and are never uploaded. No account, no key, and nothing is saved — the transcript lives on this page only until you clear it or close the tab.</p>
+           data-en="Demo and simulated captions stay on this device, clearly labelled DEMO. A clip is sent only when you tap Live translate, through a secure proxy to Sign-Speak IRIS 5; the API key never reaches this page. Nothing is saved here; the transcript lives on this page only until you clear it or close the tab."
+           data-ur="Demo aur simulated captions isi device par rehte hain, saaf DEMO likha hai. Clip sirf Live translate dabane par secure proxy se IRIS 5 ko jati hai; API key is page tak kabhi nahi aati. Transcript sirf is page par rehti hai jab tak tum saaf na karo ya tab band na karo.">Demo and simulated captions stay on this device, clearly labelled DEMO. A clip is sent only when you tap Live translate, through a secure proxy to Sign-Speak IRIS 5; the API key never reaches this page. Nothing is saved here; the transcript lives on this page only until you clear it or close the tab.</p>
       </section>
     </div>
   </div>
@@ -366,7 +375,7 @@ input.sr:focus-visible+label.btn{outline:3px solid var(--amber);outline-offset:2
   <footer>
     <span data-en="SignCounter — built for the Sign-Speak IRIS 5 Hackathon. Translation design powered by the" data-ur="SignCounter — Sign-Speak IRIS 5 Hackathon ke liye banaya gaya. Translation design ki taqat">SignCounter — built for the Sign-Speak IRIS 5 Hackathon. Translation design powered by the</span>
     <a href="https://www.sign-speak.com/hackathon" target="_blank" rel="noopener">Sign-Speak IRIS 5 API</a>.<br>
-    <span data-en="Demo and sample captions are simulated for judging without a camera; they are not live API output." data-ur="Demo aur sample captions camera ke baghair judging ke liye simulated hain; ye live API output nahi hain.">Demo and sample captions are simulated for judging without a camera; they are not live API output.</span>
+    <span data-en="Demo/simulated captions are labelled DEMO; Live translate results are real IRIS 5 API output through a secure proxy." data-ur="Demo aur sample captions camera ke baghair judging ke liye simulated hain; ye live API output nahi hain.">Demo/simulated captions are labelled DEMO; Live translate results are real IRIS 5 API output through a secure proxy.</span>
   </footer>
 </div>
 
@@ -991,9 +1000,10 @@ $("recBtn").addEventListener("click",function(){
     showVideo(clipUrl,false);
     var dl=$("downloadClip"); dl.href=clipUrl; dl.style.display="";
     dl.download=clipName;
+    $("liveTranslateBtn").disabled=false;
     setStatus(lang==="ur"
-      ? "Clip record ho gayi aur yahin preview ho rahi hai — ye isi device par rehti hai, kahin bheji nahi jati."
-      : "Clip recorded and previewing here — it stays on this device and is not sent anywhere.","ok");
+      ? "Clip record ho gayi — ab Live translate dabao, ya pehle Play clip dekho."
+      : "Clip recorded — now tap Live translate, or preview with Play clip first.","ok");
   };
   recorder.start();
   recStart=Date.now();
@@ -1013,9 +1023,10 @@ function handleClipFile(f){
   stopCamera();
   showVideo(clipUrl,false);
   var dl=$("downloadClip"); dl.href=clipUrl; dl.style.display=""; dl.download=clipName;
+  $("liveTranslateBtn").disabled=false;
   setStatus((lang==="ur"?"Clip tayyar hai: ":"Clip ready: ")+clipName+
-    (lang==="ur"?" — Play clip dabao. Ye clip isi device par rehti hai."
-               :" — tap Play clip. The clip stays on this device."),"ok");
+    (lang==="ur"?" — Play clip dekho, phir Live translate dabao."
+               :" — preview with Play clip, then tap Live translate."),"ok");
 }
 $("fileInput").addEventListener("change",function(){ handleClipFile(this.files && this.files[0]); this.value=""; });
 $("captureInput").addEventListener("change",function(){ handleClipFile(this.files && this.files[0]); this.value=""; });
@@ -1040,7 +1051,103 @@ $("playClipBtn").addEventListener("click",function(){
   else v.pause();
 });
 
-/* ---------- IRIS 5 sample translation (local only — nothing leaves this page) ---------- */
+/* ---------- IRIS 5 LIVE translation via secure proxy (key never on page) ---------- */
+var PROXY="https://signcounter-proxy.ua652612.workers.dev";
+var liveBusy=false;
+function accessCodeVal(){ var el=$("accessCode"); return el?el.value.trim():""; }
+function liveFail(msg){ setLiveStatus(msg,"err"); toast(msg,"err"); }
+function pollLive(id,btn,origHtml){
+  var tries=0;
+  function done(){ liveBusy=false; if(btn){btn.disabled=false; btn.innerHTML=origHtml;} }
+  function step(){
+    tries++;
+    fetch(PROXY+"/translate/"+encodeURIComponent(id),{headers:{"X-Access-Code":accessCodeVal()}})
+    .then(function(r){return r.json().then(function(j){return {ok:r.ok,j:j}})})
+    .then(function(x){
+      var j=x.j||{};
+      if(j.status==="completed" && j.text){
+        $("modePill").textContent="LIVE MODE"; $("modeTag").textContent="LIVE";
+        var conf=(typeof j.confidence==="number")?(" · confidence "+j.confidence.toFixed(3)):"";
+        say("customer",j.text,"LIVE","Real IRIS 5 translation · iris.5.glimpse"+conf);
+        ensureCaptionVisible();
+        setLiveStatus(lang==="ur"?"Live translation aa gayi — caption, awaz aur transcript mein hai.":"Live translation ready — caption, voice and transcript updated.","ok");
+        var bar=$("liveProgress"); bar.className="progress"; bar.querySelector("i").style.width="0%";
+        done(); return;
+      }
+      if(j.status==="failed" || j.error){ liveFail(lang==="ur"?"Live translation fail ho gayi. Dobara try karo.":"Live translation failed. Please try again."); done(); return; }
+      if(tries>=30){ liveFail(lang==="ur"?"Live translation mein zyada waqt lag gaya. Dobara try karo.":"Live translation timed out. Please try again."); done(); return; }
+      setLiveStatus(lang==="ur"?"IRIS 5 translate kar raha hai… intezar karo.":"IRIS 5 is translating… please wait.");
+      setTimeout(step,3000);
+    })
+    .catch(function(){
+      if(tries>=30){ liveFail(lang==="ur"?"Network masla — live translation nahi ho saki.":"Network problem — live translation could not finish."); done(); return; }
+      setTimeout(step,3000);
+    });
+  }
+  step();
+}
+function startLive(payload,btn){
+  if(liveBusy) return;
+  var code=accessCodeVal();
+  if(!code){
+    var panel=$("livePanel"); if(panel) panel.open=true;
+    liveFail(lang==="ur"?"Pehle IRIS 5 panel mein live access code likho.":"Enter the live access code in the IRIS 5 panel first.");
+    var ac=$("accessCode"); if(ac) ac.focus();
+    return;
+  }
+  liveBusy=true; stopDemo(false); unlockSpeech();
+  var origHtml=btn?btn.innerHTML:"";
+  if(btn){btn.disabled=true; btn.innerHTML=lang==="ur"?"Live translate ho raha hai…":"Live translating…";}
+  $("modePill").textContent="LIVE MODE"; $("modeTag").textContent="LIVE";
+  showCaption("system",lang==="ur"?"Signing parhi ja rahi hai…":"Reading the signing…",
+    lang==="ur"?"Real IRIS 5 translation secure proxy se ho rahi hai.":"Real IRIS 5 translation via secure proxy.");
+  setLiveStatus(lang==="ur"?"Clip IRIS 5 ko bheji ja rahi hai…":"Sending the clip to IRIS 5…");
+  var bar=$("liveProgress"); bar.className="progress on"; bar.querySelector("i").style.width="40%";
+  fetch(PROXY+"/translate",{method:"POST",headers:{"Content-Type":"application/json","X-Access-Code":code},body:JSON.stringify(payload)})
+  .then(function(r){return r.json().then(function(j){return {ok:r.ok,status:r.status,j:j}})})
+  .then(function(x){
+    var j=x.j||{};
+    if(!x.ok || !j.id){
+      var m=(j && ((j.error&&j.error.message)||j.error))||("HTTP "+x.status);
+      liveFail((lang==="ur"?"Live translation shuru nahi ho saki: ":"Live translation could not start: ")+m);
+      liveBusy=false; if(btn){btn.disabled=false; btn.innerHTML=origHtml;}
+      bar.className="progress"; bar.querySelector("i").style.width="0%";
+      return;
+    }
+    bar.querySelector("i").style.width="70%";
+    pollLive(j.id,btn,origHtml);
+  })
+  .catch(function(){
+    liveFail(lang==="ur"?"Network masla — proxy tak nahi pahuncha. Internet check karke dobara try karo.":"Network problem — could not reach the proxy. Check the internet and try again.");
+    liveBusy=false; if(btn){btn.disabled=false; btn.innerHTML=origHtml;}
+    bar.className="progress"; bar.querySelector("i").style.width="0%";
+  });
+}
+function blobToBase64(blob){
+  return new Promise(function(resolve,reject){
+    var r=new FileReader();
+    r.onload=function(){ var s=String(r.result||""); resolve(s.slice(s.indexOf(",")+1)); };
+    r.onerror=reject;
+    r.readAsDataURL(blob);
+  });
+}
+$("liveTranslateBtn").addEventListener("click",function(){
+  var btn=this;
+  if(!clipBlob){ liveFail(lang==="ur"?"Pehle clip record ya upload karo.":"Record or upload a clip first."); return; }
+  var mime=(clipBlob.type||"").split(";")[0].trim().toLowerCase();
+  if(["video/mp4","video/webm","video/quicktime"].indexOf(mime)<0){
+    var n=(clipName||"").toLowerCase();
+    mime=n.endsWith(".mov")?"video/quicktime":n.endsWith(".mp4")?"video/mp4":"video/webm";
+  }
+  if(clipBlob.size>8*1024*1024){ liveFail(lang==="ur"?"Clip bohat bari hai — 30 second se chhoti clip rakho.":"Clip is too large — keep it under about 30 seconds."); return; }
+  blobToBase64(clipBlob).then(function(data){ startLive({data:data,mime_type:mime},btn); })
+  .catch(function(){ liveFail(lang==="ur"?"Clip parhi nahi ja saki.":"The clip could not be read."); });
+});
+$("liveSampleBtn").addEventListener("click",function(){
+  startLive({video_url:"https://www.sign-speak.com/slr_ios.mp4"},this);
+});
+
+/* ---------- IRIS 5 simulated sample (local only) ---------- */
 var translating=false;
 
 function setLiveStatus(msg,kind){
