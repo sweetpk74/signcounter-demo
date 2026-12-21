@@ -81,7 +81,11 @@ button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{ou
 .who.system{background:#26365a;color:#c7d5ee}
 .caption-text{font-size:clamp(30px,5.2vw,46px);font-weight:800;line-height:1.14;letter-spacing:-.02em;margin:0;text-wrap:balance}
 .caption-sub{margin:10px 0 0;color:#a9bad6;font-size:15px;font-weight:600;line-height:1.5}
-.caption-actions{display:flex;gap:10px;padding:14px 22px 20px;flex-wrap:wrap}
+.caption-actions{display:flex;gap:10px;padding:14px 22px 10px;flex-wrap:wrap}
+.voice-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:0 22px 18px}
+.voice-row label{font-weight:800;font-size:14px;color:#dbe6f8}
+.voice-row select{flex:1 1 220px;width:auto;min-width:0;max-width:100%;min-height:44px;background:#16233f;color:#eef3fd;border-color:#33456e}
+.voice-note{flex:1 1 100%;margin:0;font-size:13px;line-height:1.55;color:#a9bad6;font-weight:600}
 .btn{border:1px solid var(--line);background:var(--panel);color:var(--ink);font-weight:800;font-size:15px;
   padding:11px 18px;border-radius:14px;display:inline-flex;align-items:center;gap:8px;justify-content:center}
 .btn:active{transform:translateY(1px)}
@@ -237,6 +241,11 @@ input.sr:focus-visible+label.btn{outline:3px solid var(--amber);outline-offset:2
           <button type="button" class="btn ghost-dark" id="speakBtn">🔊 <span data-en="Speak caption" data-ur="Caption sunao">Speak caption</span></button>
           <label class="toggle" style="color:#dbe6f8"><input type="checkbox" id="voiceToggle" checked>
             <span data-en="Voice on" data-ur="Awaz on">Voice on</span></label>
+        </div>
+        <div class="voice-row">
+          <label for="voiceSelect" data-en="Voice" data-ur="Awaz">Voice</label>
+          <select id="voiceSelect" aria-label="Voice selection"></select>
+          <p class="voice-note" id="voiceNote" role="status" aria-live="polite"></p>
         </div>
       </section>
 
@@ -416,30 +425,127 @@ var synth=("speechSynthesis" in window)?window.speechSynthesis:null;
 var voicesCache=[], speechUnlocked=false, speakSeq=0, currentUtterance=null, resumeTimer=null;
 var voiceUnavailableTold=false;
 
+var selectedVoiceURI=""; /* "" = auto (best natural female) */
+var FEMALE_HINTS=["female","woman","zira","aria","jenny","sara","sarah","samantha","karen","moira","tessa","fiona","veena","priya","heera","kalpana","swara","ananya","neha","aisha","fatima","hira","zoya","amna","maryam","catherine","joanna","salli","kendra","kimberly","amy","emma","nicole","russell-female","x-sfg","-sfg","tpf","google uk english female","google us english"];
+var MALE_HINTS=["male","man","david","mark","daniel","alex","fred","rishi","hemant","ravi","ahmed","bilal","usman","x-sfm","-sfm","google uk english male"];
+function voiceTag(v){ return ((v.name||"")+" "+(v.voiceURI||"")).toLowerCase(); }
+function isFemaleVoice(v){
+  var t=voiceTag(v);
+  for(var i=0;i<FEMALE_HINTS.length;i++) if(t.indexOf(FEMALE_HINTS[i])>-1) return true;
+  return false;
+}
+function isMaleVoice(v){
+  var t=voiceTag(v).replace(/female/g,"");
+  for(var i=0;i<MALE_HINTS.length;i++) if(t.indexOf(MALE_HINTS[i])>-1) return true;
+  return false;
+}
+function voiceScore(v,wantUrdu){
+  var vl=(v.lang||"").toLowerCase().replace("_","-"), t=voiceTag(v), score=0;
+  if(wantUrdu){
+    if(vl.indexOf("ur")===0) score+=70;
+    else if(vl.indexOf("hi")===0) score+=48; /* Hindi voice reads Roman Urdu best after Urdu */
+    else if(vl.indexOf("en-in")===0) score+=30;
+    else if(vl.indexOf("en")===0) score+=22;
+    else return -999;
+  }else{
+    if(vl==="en-us") score+=45;
+    else if(vl==="en-gb") score+=38;
+    else if(vl.indexOf("en-au")===0||vl.indexOf("en-in")===0||vl.indexOf("en-ca")===0) score+=32;
+    else if(vl.indexOf("en")===0) score+=26;
+    else return -999;
+  }
+  if(isFemaleVoice(v)) score+=65;
+  if(isMaleVoice(v)) score-=90;
+  if(t.indexOf("natural")>-1||t.indexOf("neural")>-1) score+=38;
+  if(t.indexOf("premium")>-1||t.indexOf("enhanced")>-1||t.indexOf("wavenet")>-1) score+=26;
+  if(t.indexOf("google")>-1) score+=30;          /* Google network voices sound most natural on Android */
+  if(v.localService===false) score+=18;          /* network voice = higher quality */
+  if(t.indexOf("microsoft")>-1) score+=8;
+  if(v.default) score+=5;
+  return score;
+}
+function rankedVoices(wantUrdu){
+  return voicesCache.map(function(v){return {v:v,s:voiceScore(v,wantUrdu)};})
+    .filter(function(x){return x.s>-900;})
+    .sort(function(a,b){return b.s-a.s;});
+}
 function loadVoices(){
   if(!synth) return;
   try{ voicesCache=synth.getVoices()||[]; }catch(e){ voicesCache=[]; }
+  refreshVoicePicker();
 }
-if(synth){
-  loadVoices();
-  if(typeof synth.addEventListener==="function") synth.addEventListener("voiceschanged",loadVoices);
-  else synth.onvoiceschanged=loadVoices;
-  document.addEventListener("visibilitychange",function(){
-    if(!document.hidden && synth){ try{ synth.resume(); }catch(e){} }
+function voiceLabel(v){
+  var tags=[];
+  if(isFemaleVoice(v)) tags.push(lang==="ur"?"female":"female");
+  var t=voiceTag(v);
+  if(t.indexOf("natural")>-1||t.indexOf("neural")>-1||t.indexOf("google")>-1||v.localService===false)
+    tags.push(lang==="ur"?"natural":"natural");
+  return (v.name||"Voice")+" ("+(v.lang||"")+")"+(tags.length?" — "+tags.join(", "):"");
+}
+function refreshVoicePicker(){
+  var sel=$("voiceSelect"), note=$("voiceNote");
+  if(!sel||!note) return;
+  var wantUrdu=(lang==="ur"), ranked=rankedVoices(wantUrdu);
+  var keep=selectedVoiceURI;
+  sel.innerHTML="";
+  var auto=document.createElement("option"); auto.value="";
+  auto.textContent=lang==="ur"?"Auto — sab se natural female awaz":"Auto — best natural female voice";
+  sel.appendChild(auto);
+  ranked.forEach(function(x){
+    var o=document.createElement("option");
+    o.value=x.v.voiceURI||x.v.name; o.textContent=voiceLabel(x.v);
+    sel.appendChild(o);
   });
+  sel.value=keep;
+  if(sel.value!==keep){ selectedVoiceURI=""; sel.value=""; }
+  sel.disabled=ranked.length<2;
+  if(!synth){
+    note.textContent=lang==="ur"
+      ?"Is browser mein voice available nahi hai — captions phir bhi bare nazar ayenge."
+      :"Voice is not available in this browser — captions still show large.";
+    return;
+  }
+  if(!ranked.length){
+    note.textContent=lang==="ur"
+      ?"Phone par koi English/Urdu voice nahi mili. Android Settings → Text-to-speech mein Google voice install karo, phir page refresh karo."
+      :"No English/Urdu voice found on this phone. Install a Google voice in Android Settings → Text-to-speech, then refresh this page.";
+    return;
+  }
+  var chosen=pickVoice(wantUrdu);
+  var anyFemale=ranked.some(function(x){return isFemaleVoice(x.v);});
+  if(!anyFemale){
+    note.textContent=lang==="ur"
+      ?"Saaf baat: is phone par koi female voice install nahi hai, is liye sab se behtar available awaz (“"+(chosen?chosen.name:"")+"”) use ho rahi hai. Female awaz ke liye Android Settings → Text-to-speech → Google TTS mein female voice download karo."
+      :"Honest note: this phone has no female voice installed, so the best available voice (“"+(chosen?chosen.name:"")+"”) is being used. For a female voice, download one in Android Settings → Text-to-speech → Google TTS.";
+  }else if(chosen){
+    note.textContent=(lang==="ur"?"Awaz: ":"Voice: ")+voiceLabel(chosen)+
+      (selectedVoiceURI?(lang==="ur"?" — tum ne chuni hai.":" — chosen by you.")
+                       :(lang==="ur"?" — auto chuni gayi, sab se natural female.":" — auto-selected, the most natural female voice on this phone."));
+  }
 }
 function pickVoice(wantUrdu){
-  if(!voicesCache.length) loadVoices();
+  if(!voicesCache.length){ try{ voicesCache=synth.getVoices()||[]; }catch(e){} }
   if(!voicesCache.length) return null;
-  var prefs=wantUrdu?["ur","hi","en-us","en"]:["en-us","en-gb","en"];
-  for(var i=0;i<prefs.length;i++){
-    for(var j=0;j<voicesCache.length;j++){
-      var vl=(voicesCache[j].lang||"").toLowerCase().replace("_","-");
-      if(vl===prefs[i] || vl.indexOf(prefs[i]+"-")===0) return voicesCache[j];
-    }
+  if(selectedVoiceURI){
+    for(var i=0;i<voicesCache.length;i++)
+      if((voicesCache[i].voiceURI||voicesCache[i].name)===selectedVoiceURI) return voicesCache[i];
   }
+  var ranked=rankedVoices(wantUrdu);
+  if(ranked.length) return ranked[0].v;
   for(var k=0;k<voicesCache.length;k++) if(voicesCache[k].default) return voicesCache[k];
   return voicesCache[0];
+}
+/* Natural delivery: gentle rate, slightly warm pitch for female voices,
+   sentence-by-sentence with real pauses, friendly pronunciation fixes. */
+function speechChunks(text){
+  var t=String(text||"").replace(/\s+/g," ").trim()
+    .replace(/\bRs\.?\s*/g,"rupees ")
+    .replace(/\bDr\.\s*/g,"Doctor ")
+    .replace(/\s*[—–]\s*/g,", ")
+    .replace(/([.!?])\s+/g,"$1|");
+  var parts=t.split("|").map(function(x){return x.trim();}).filter(Boolean);
+  if(!parts.length) return [];
+  return parts.map(function(x){ return /[.!?,]$/.test(x)?x:x+"."; });
 }
 function unlockSpeech(){
   if(!synth || speechUnlocked) return;
@@ -477,40 +583,48 @@ function speak(text,force){
 }
 function speakNow(text,seq,isRetry){
   if(seq!==speakSeq) return;
-  var started=false;
-  try{
-    synth.resume();
-    var u=new SpeechSynthesisUtterance(text);
-    var v=pickVoice(lang==="ur");
-    if(v){ u.voice=v; u.lang=v.lang; } else { u.lang=(lang==="ur"?"ur-PK":"en-US"); }
-    u.rate=0.98; u.volume=1;
-    u.onstart=function(){ started=true; };
-    u.onend=function(){ clearInterval(resumeTimer); resumeTimer=null; };
-    u.onerror=function(ev){
-      clearInterval(resumeTimer); resumeTimer=null;
-      var err=(ev && ev.error)||"";
-      if(err==="interrupted" || err==="canceled" || seq!==speakSeq) return;
-      if(!started && !isRetry){ speakNow(text,seq,true); return; }
-      toast(lang==="ur"
-        ? "Awaz nahi chal saki ("+(err||"speech error")+"). Phone ka volume check karo, phir “Caption sunao” dabao."
-        : "Voice could not play ("+(err||"speech error")+"). Check the phone volume, then tap “Speak caption”.","err");
-    };
-    currentUtterance=u; /* keep a live reference — GC kills speech on Android */
-    synth.speak(u);
-    clearInterval(resumeTimer);
-    resumeTimer=setInterval(function(){
-      if(!synth.speaking){ clearInterval(resumeTimer); resumeTimer=null; return; }
-      try{ synth.resume(); }catch(e){}
-    },4000);
-    /* One retry if the utterance never actually started. */
-    setTimeout(function(){
-      if(seq===speakSeq && !started && !isRetry && !synth.speaking && !synth.pending){
-        speakNow(text,seq,true);
-      }
-    },1400);
-  }catch(e){
-    if(!isRetry) speakNow(text,seq,true);
+  var chunks=speechChunks(text);
+  if(!chunks.length) return;
+  var v=pickVoice(lang==="ur"), started=false, idx=0;
+  function next(){
+    if(seq!==speakSeq) return;
+    if(idx>=chunks.length){ clearInterval(resumeTimer); resumeTimer=null; return; }
+    try{
+      synth.resume();
+      var u=new SpeechSynthesisUtterance(chunks[idx]);
+      if(v){ u.voice=v; u.lang=v.lang; } else { u.lang=(lang==="ur"?"ur-PK":"en-US"); }
+      u.rate=(lang==="ur")?0.92:0.94;                 /* calm, natural pace */
+      u.pitch=(v&&isFemaleVoice(v))?1.06:1.0;          /* warm, friendly */
+      u.volume=1;
+      u.onstart=function(){ started=true; };
+      u.onend=function(){ idx++; setTimeout(next,190); }; /* natural pause between sentences */
+      u.onerror=function(ev){
+        var err=(ev && ev.error)||"";
+        if(err==="interrupted" || err==="canceled" || seq!==speakSeq) return;
+        if(!started && !isRetry){ speakNow(text,seq,true); return; }
+        clearInterval(resumeTimer); resumeTimer=null;
+        toast(lang==="ur"
+          ? "Awaz nahi chal saki ("+(err||"speech error")+"). Phone ka volume check karo, phir “Caption sunao” dabao."
+          : "Voice could not play ("+(err||"speech error")+"). Check the phone volume, then tap “Speak caption”.","err");
+      };
+      currentUtterance=u; /* keep a live reference — GC kills speech on Android */
+      synth.speak(u);
+    }catch(e){
+      if(!isRetry) speakNow(text,seq,true);
+    }
   }
+  next();
+  clearInterval(resumeTimer);
+  resumeTimer=setInterval(function(){
+    if(!synth.speaking && !synth.pending){ clearInterval(resumeTimer); resumeTimer=null; return; }
+    try{ synth.resume(); }catch(e){}
+  },4000);
+  /* One retry if speech never actually started. */
+  setTimeout(function(){
+    if(seq===speakSeq && !started && !isRetry && !synth.speaking && !synth.pending){
+      speakNow(text,seq,true);
+    }
+  },1600);
 }
 function showCaption(who,text,sub){
   currentCaption=text;
@@ -561,6 +675,7 @@ function setLang(l){
     if(v) nodes[i].innerHTML=v;
   }
   if(!demoPlaying) $("demoBtn").innerHTML=T[lang].playDemo;
+  refreshVoicePicker();
   if(!entries.length && !demoPlaying){
     showCaption("system",
       l==="ur"?"Assalam-o-Alaikum. Aaj hum aap ki kya madad kar sakte hain?":"Hello. How can we help you today?",
@@ -614,6 +729,12 @@ $("demoBtn").addEventListener("click",function(){
 $("speakBtn").addEventListener("click",function(){
   unlockSpeech();
   speak(currentCaption,true);
+});
+$("voiceSelect").addEventListener("change",function(){
+  selectedVoiceURI=this.value;
+  refreshVoicePicker();
+  unlockSpeech();
+  speak(lang==="ur"?"Assalam-o-Alaikum, main SignCounter ki awaz hun.":"Hello, I am the SignCounter voice. How can I help you today?",true);
 });
 $("voiceToggle").addEventListener("change",function(){
   if(this.checked){
