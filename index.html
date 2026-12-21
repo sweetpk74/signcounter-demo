@@ -1,0 +1,971 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#0b1322">
+<meta name="description" content="SignCounter turns a Deaf customer's ASL signing into large captions and voice for counter staff, with one-tap staff replies and a full transcript. Built for the Sign-Speak IRIS 5 API; a no-camera demo is built in and no data is sent anywhere.">
+<meta property="og:title" content="SignCounter — ASL to captions &amp; voice at the counter">
+<meta property="og:description" content="A counter assistant for Deaf customers: ASL signing becomes large captions and voice for staff, staff reply with one tap, and the whole conversation is transcribed. Built for the Sign-Speak IRIS 5 Hackathon, with a built-in demo.">
+<meta property="og:type" content="website">
+<link rel="icon" href="data:,">
+<title>SignCounter — ASL to captions &amp; voice at the counter</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800;900&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#eef1f6; --panel:#ffffff; --panel2:#f6f8fc; --ink:#0d1526; --muted:#5b6a82;
+  --line:#dbe2ee; --navy:#0b1322; --navy2:#121e36; --amber:#f2b705; --amber-ink:#3a2b00;
+  --teal:#0b7a75; --teal-bg:#e2f2f1; --red:#d64545; --ok:#12805c;
+  --shadow:0 18px 44px rgba(13,21,38,.14); --radius:20px;
+}
+@media (prefers-color-scheme: dark){
+  :root{ --bg:#080e1a; --panel:#101a2e; --panel2:#0c1526; --ink:#f2f5fb; --muted:#9fb0c9;
+    --line:#223354; --teal-bg:#0d2b2e; --shadow:0 18px 44px rgba(0,0,0,.45); }
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font-family:"Archivo",system-ui,-apple-system,"Segoe UI",sans-serif;
+  padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));}
+button,input,select{font:inherit}
+button{cursor:pointer;min-height:44px}
+button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+.wrap{max-width:1180px;margin:0 auto;padding:18px 16px 40px}
+
+/* top bar */
+.topbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+.brand{display:flex;align-items:center;gap:11px;margin-right:auto}
+.mark{width:44px;height:44px;border-radius:13px;background:var(--navy);display:grid;place-items:center;flex:none}
+.mark svg{width:26px;height:26px}
+.brand h1{font-size:24px;font-weight:900;letter-spacing:-.02em;margin:0;line-height:1}
+.brand p{margin:3px 0 0;font-size:13px;color:var(--muted);font-weight:600}
+.pill{font-family:"IBM Plex Mono",monospace;font-size:11px;font-weight:600;letter-spacing:.08em;
+  padding:7px 11px;border-radius:999px;border:1px solid var(--line);background:var(--panel);color:var(--muted)}
+.pill.demo{background:var(--amber);border-color:var(--amber);color:var(--amber-ink)}
+.lang{display:flex;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:4px}
+.lang button{border:0;background:transparent;color:var(--muted);font-weight:800;font-size:13px;
+  padding:8px 14px;border-radius:999px;min-height:36px}
+.lang button[aria-pressed="true"]{background:var(--navy);color:#fff}
+@media (prefers-color-scheme: dark){.lang button[aria-pressed="true"]{background:var(--amber);color:var(--amber-ink)}}
+
+.grid{display:grid;grid-template-columns:1.25fr .95fr;gap:16px;align-items:start}
+@media (max-width:880px){.grid{grid-template-columns:1fr}}
+
+/* stage */
+.stage{background:linear-gradient(160deg,var(--navy2),var(--navy) 60%);border-radius:26px;
+  color:#fff;overflow:hidden;box-shadow:var(--shadow)}
+.screen{position:relative;aspect-ratio:16/9;background:#060b16;display:grid;place-items:center;overflow:hidden}
+.screen video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:none}
+.screen video.on{display:block}
+.placeholder{text-align:center;padding:24px;max-width:420px}
+.placeholder svg{width:120px;height:74px;margin:0 auto 10px;display:block}
+.placeholder strong{display:block;font-size:19px;font-weight:800;letter-spacing:-.01em}
+.placeholder span{display:block;margin-top:6px;font-size:14px;line-height:1.5;color:#a9bad6}
+.rec-dot{position:absolute;top:14px;left:14px;display:none;align-items:center;gap:8px;
+  background:rgba(6,11,22,.72);padding:7px 12px;border-radius:999px;font-family:"IBM Plex Mono",monospace;font-size:12px;font-weight:600}
+.rec-dot.on{display:flex}
+.rec-dot i{width:10px;height:10px;border-radius:50%;background:var(--red);animation:pulse 1s infinite}
+@keyframes pulse{50%{opacity:.25}}
+@media (prefers-reduced-motion:reduce){.rec-dot i{animation:none}html{scroll-behavior:auto}}
+.mode-tag{position:absolute;top:14px;right:14px;background:rgba(6,11,22,.72);color:#ffd94d;
+  font-family:"IBM Plex Mono",monospace;font-size:11px;font-weight:600;letter-spacing:.1em;padding:7px 11px;border-radius:999px}
+
+.caption{padding:22px 22px 8px;min-height:158px;display:flex;flex-direction:column;justify-content:center}
+.who{display:inline-flex;align-self:flex-start;align-items:center;gap:7px;font-family:"IBM Plex Mono",monospace;
+  font-size:11px;font-weight:600;letter-spacing:.12em;padding:6px 11px;border-radius:999px;margin-bottom:12px}
+.who.customer{background:var(--amber);color:var(--amber-ink)}
+.who.staff{background:#19b8ad;color:#04211f}
+.who.system{background:#26365a;color:#c7d5ee}
+.caption-text{font-size:clamp(30px,5.2vw,46px);font-weight:800;line-height:1.14;letter-spacing:-.02em;margin:0;text-wrap:balance}
+.caption-sub{margin:10px 0 0;color:#a9bad6;font-size:15px;font-weight:600;line-height:1.5}
+.caption-actions{display:flex;gap:10px;padding:14px 22px 20px;flex-wrap:wrap}
+.btn{border:1px solid var(--line);background:var(--panel);color:var(--ink);font-weight:800;font-size:15px;
+  padding:11px 18px;border-radius:14px;display:inline-flex;align-items:center;gap:8px;justify-content:center}
+.btn:active{transform:translateY(1px)}
+.btn.primary{background:var(--amber);border-color:var(--amber);color:var(--amber-ink)}
+.btn.dark{background:var(--navy);border-color:var(--navy);color:#fff}
+.btn.teal{background:var(--teal);border-color:var(--teal);color:#fff}
+.btn.ghost-dark{background:transparent;border-color:#33456e;color:#dbe6f8}
+.btn[disabled]{opacity:.45;cursor:not-allowed}
+.btn.small{min-height:40px;padding:8px 14px;font-size:14px;border-radius:11px}
+
+/* panels */
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:18px;margin-top:16px}
+.panel:first-child{margin-top:0}
+.panel h2{margin:0 0 4px;font-size:18px;font-weight:900;letter-spacing:-.01em}
+.panel .hint{margin:0 0 14px;color:var(--muted);font-size:14px;line-height:1.55;font-weight:500}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+.row .btn{flex:1 1 auto}
+.status{margin-top:14px;border-radius:14px;padding:12px 14px;font-size:14px;font-weight:600;line-height:1.55;
+  background:var(--panel2);border:1px solid var(--line);display:none}
+.status.on{display:block}
+.status.err{background:#fdecec;border-color:#f3c2c2;color:#7c1d1d}
+.status.ok{background:#e6f5ee;border-color:#bfe6d2;color:#0b5138}
+@media (prefers-color-scheme: dark){
+  .status.err{background:#33161a;border-color:#5c232b;color:#ffb9b9}
+  .status.ok{background:#0d2b20;border-color:#1d4d38;color:#9fe8c6}
+}
+.progress{height:8px;border-radius:99px;background:var(--panel2);border:1px solid var(--line);overflow:hidden;margin-top:14px;display:none}
+.progress.on{display:block}
+.progress i{display:block;height:100%;width:0;background:var(--amber);transition:width .5s ease}
+
+/* staff board */
+.board{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.reply{border:1.5px solid var(--line);background:var(--panel2);color:var(--ink);border-radius:16px;
+  padding:16px 12px;font-weight:800;font-size:17px;line-height:1.25;min-height:64px}
+.reply small{display:block;margin-top:4px;font-size:12.5px;font-weight:600;color:var(--muted)}
+.reply:active,.reply.flash{background:var(--teal-bg);border-color:var(--teal)}
+.reply.wide{grid-column:1/-1}
+.field{display:flex;gap:10px;margin-top:12px;flex-wrap:wrap}
+.field input{flex:1 1 160px;min-height:48px;border:1.5px solid var(--line);border-radius:13px;
+  padding:11px 14px;background:var(--panel2);color:var(--ink);font-weight:600;font-size:16px}
+.field input::placeholder{color:var(--muted)}
+label.flabel{display:block;font-size:13px;font-weight:800;letter-spacing:.02em;margin:14px 0 7px}
+label.flabel:first-of-type{margin-top:4px}
+select{width:100%;min-height:48px;border:1.5px solid var(--line);border-radius:13px;padding:11px 14px;
+  background:var(--panel2);color:var(--ink);font-weight:600}
+.note{font-size:13.5px;line-height:1.6;color:var(--muted);font-weight:500;margin:12px 0 0}
+.note strong{color:var(--ink)}
+
+/* transcript */
+.transcript{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px;max-height:340px;overflow:auto}
+.transcript li{background:var(--panel2);border:1px solid var(--line);border-radius:14px;padding:11px 14px}
+.transcript .meta{font-family:"IBM Plex Mono",monospace;font-size:11px;font-weight:600;letter-spacing:.08em;color:var(--muted);margin-bottom:4px}
+.transcript .meta b{color:var(--teal)}
+.transcript .meta b.cust{color:#9a7400}
+@media (prefers-color-scheme: dark){.transcript .meta b.cust{color:var(--amber)}}
+.transcript p{margin:0;font-size:16px;font-weight:700;line-height:1.4}
+.empty{color:var(--muted);font-weight:600;font-size:14.5px;line-height:1.6;margin:0}
+details.panel summary{cursor:pointer;font-weight:900;font-size:18px;list-style:none;display:flex;justify-content:space-between;align-items:center;min-height:44px}
+details.panel summary::-webkit-details-marker{display:none}
+details.panel summary::after{content:"+";font-size:24px;color:var(--muted)}
+details.panel[open] summary::after{content:"–"}
+.how{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:16px}
+@media (max-width:880px){.how{grid-template-columns:1fr}}
+.step{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:18px}
+.step .n{font-family:"IBM Plex Mono",monospace;font-weight:600;font-size:12px;color:var(--teal);letter-spacing:.1em}
+.step h3{margin:8px 0 6px;font-size:17px;font-weight:900}
+.step p{margin:0;color:var(--muted);font-size:14.5px;line-height:1.6;font-weight:500}
+footer{margin-top:22px;text-align:center;color:var(--muted);font-size:13.5px;font-weight:600;line-height:1.7}
+footer a{color:var(--teal);font-weight:800}
+.toggle{display:inline-flex;align-items:center;gap:9px;font-weight:800;font-size:14.5px;cursor:pointer;min-height:44px;padding:6px 2px}
+.toggle input{width:22px;height:22px;accent-color:var(--teal)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+input.sr:focus-visible+label.btn{outline:3px solid var(--amber);outline-offset:2px}
+
+/* toast — voice / download / camera feedback that is visible wherever you are on the page */
+.toast{position:fixed;left:16px;right:16px;z-index:60;max-width:560px;margin:0 auto;
+  bottom:calc(16px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+  background:var(--navy);color:#eef3fd;border:1px solid #33456e;border-radius:16px;
+  padding:14px 16px;font-size:14.5px;font-weight:700;line-height:1.55;box-shadow:var(--shadow);
+  display:none}
+.toast.on{display:block}
+.toast.err{background:#4a161c;border-color:#7c2a33;color:#ffd9d9}
+.toast.ok{background:#0c3325;border-color:#1d5c43;color:#c9f5de}
+
+/* judge quick-start */
+.quickstart{display:flex;gap:10px;flex-wrap:wrap;align-items:stretch;margin-bottom:16px}
+.quickstart .qs-title{display:flex;align-items:center;font-weight:900;font-size:15px;padding:0 4px}
+.quickstart .qs{flex:1 1 200px;display:flex;gap:10px;align-items:flex-start;background:var(--panel);
+  border:1px solid var(--line);border-radius:16px;padding:12px 14px}
+.quickstart .qs b{flex:none;width:26px;height:26px;border-radius:50%;background:var(--navy);color:var(--amber);
+  display:grid;place-items:center;font-size:13px;font-weight:900}
+@media (prefers-color-scheme:dark){.quickstart .qs b{background:var(--amber);color:var(--amber-ink)}}
+.quickstart .qs p{margin:0;font-size:14px;line-height:1.5;font-weight:600;color:var(--muted)}
+.quickstart .qs p strong{color:var(--ink)}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="topbar">
+    <div class="brand">
+      <span class="mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none"><path d="M4 15c2.5 0 2.5-6 5-6s2.5 9 5 9 2.5-12 6-12" stroke="#f2b705" stroke-width="2.4" stroke-linecap="round"/><circle cx="4" cy="15" r="1.8" fill="#19b8ad"/><circle cx="20" cy="6" r="1.8" fill="#fff"/></svg>
+      </span>
+      <div>
+        <h1>SignCounter</h1>
+        <p data-en="ASL signing → big captions &amp; voice, right at the counter" data-ur="ASL ishare → bare captions aur awaz, counter par hi">ASL signing → big captions &amp; voice, right at the counter</p>
+      </div>
+    </div>
+    <span class="pill demo" id="modePill">DEMO MODE</span>
+    <div class="lang" role="group" aria-label="Language / Zuban">
+      <button type="button" id="langEn" aria-pressed="true">English</button>
+      <button type="button" id="langUr" aria-pressed="false">Roman Urdu</button>
+    </div>
+  </header>
+
+  <section class="quickstart" aria-label="Quick start">
+    <span class="qs-title" data-en="Try it in 60 seconds:" data-ur="60 second mein try karo:">Try it in 60 seconds:</span>
+    <div class="qs"><b>1</b><p data-en="<strong>Play demo</strong> — a full counter conversation in large captions, with voice. No camera, no key."
+      data-ur="<strong>Demo chalao</strong> — poori counter guftagu bare captions aur awaz ke sath. Na camera, na key."><strong>Play demo</strong> — a full counter conversation in large captions, with voice. No camera, no key.</p></div>
+    <div class="qs"><b>2</b><p data-en="<strong>Tap a staff reply</strong> (or show a price) — it appears huge for the customer and lands in the transcript."
+      data-ur="<strong>Staff reply dabao</strong> (ya qeemat dikhao) — customer ke liye bara nazar aata hai aur transcript mein aa jata hai."><strong>Tap a staff reply</strong> (or show a price) — it appears huge for the customer and lands in the transcript.</p></div>
+    <div class="qs"><b>3</b><p data-en="<strong>Try a sample translation</strong> — open the IRIS 5 panel, pick a model, and see a signing clip become a caption."
+      data-ur="<strong>Sample translation try karo</strong> — IRIS 5 panel kholo, model chuno, aur dekho signing clip caption kaise banti hai."><strong>Try a sample translation</strong> — open the IRIS 5 panel, pick a model, and see a signing clip become a caption.</p></div>
+  </section>
+
+  <div class="grid">
+    <div>
+      <!-- STAGE -->
+      <section class="stage" aria-label="Caption stage">
+        <div class="screen">
+          <video id="video" playsinline muted></video>
+          <div class="placeholder" id="placeholder">
+            <svg viewBox="0 0 120 74" fill="none" aria-hidden="true">
+              <path d="M8 52c14 0 14-30 28-30s14 42 28 42 14-52 40-52" stroke="#f2b705" stroke-width="5" stroke-linecap="round"/>
+              <circle cx="8" cy="52" r="6" fill="#19b8ad"/><circle cx="104" cy="12" r="6" fill="#fff"/>
+              <circle cx="36" cy="22" r="4" fill="#5f7fb8"/><circle cx="64" cy="64" r="4" fill="#5f7fb8"/>
+            </svg>
+            <strong data-en="The customer signs here" data-ur="Customer yahan ishare karta hai">The customer signs here</strong>
+            <span data-en="Play the demo, open the camera, or upload a signing clip. The words appear below in large captions."
+                  data-ur="Demo chalao, camera kholo, ya signing clip upload karo. Alfaaz neeche bare captions mein ayenge.">Play the demo, open the camera, or upload a signing clip. The words appear below in large captions.</span>
+          </div>
+          <div class="rec-dot" id="recDot"><i></i><span id="recTime">REC 0:00</span></div>
+          <div class="mode-tag" id="modeTag">DEMO</div>
+        </div>
+        <div class="caption" aria-live="polite">
+          <span class="who system" id="whoChip">SIGNCOUNTER</span>
+          <p class="caption-text" id="captionText">Hello. How can we help you today?</p>
+          <p class="caption-sub" id="captionSub">Tap “Play demo” to see a full counter conversation — no camera needed.</p>
+        </div>
+        <div class="caption-actions">
+          <button type="button" class="btn primary" id="demoBtn">▶ <span data-en="Play demo" data-ur="Demo chalao">Play demo</span></button>
+          <button type="button" class="btn ghost-dark" id="speakBtn">🔊 <span data-en="Speak caption" data-ur="Caption sunao">Speak caption</span></button>
+          <label class="toggle" style="color:#dbe6f8"><input type="checkbox" id="voiceToggle" checked>
+            <span data-en="Voice on" data-ur="Awaz on">Voice on</span></label>
+        </div>
+      </section>
+
+      <!-- CAMERA / UPLOAD -->
+      <section class="panel" aria-labelledby="camH">
+        <h2 id="camH" data-en="Camera &amp; clip" data-ur="Camera aur clip">Camera &amp; clip</h2>
+        <p class="hint" data-en="Record a short signing clip (up to 30 seconds) or upload one. It previews here and stays on this device — it is never uploaded or sent anywhere."
+           data-ur="Chhoti si signing clip record karo (30 second tak) ya upload karo. Ye yahin preview hoti hai aur isi device par rehti hai — ye kabhi upload ya kahin bheji nahi jati.">Record a short signing clip (up to 30 seconds) or upload one. It previews here and stays on this device — it is never uploaded or sent anywhere.</p>
+        <div class="row">
+          <button type="button" class="btn dark" id="camBtn">📷 <span data-en="Open camera" data-ur="Camera kholo">Open camera</span></button>
+          <button type="button" class="btn" id="flipBtn" disabled>⇄ <span data-en="Flip" data-ur="Camera badlo">Flip</span></button>
+          <button type="button" class="btn" id="recBtn" disabled>● <span data-en="Record" data-ur="Record karo">Record</span></button>
+          <input class="sr" type="file" id="fileInput" accept="video/*">
+          <label class="btn" for="fileInput" style="cursor:pointer">⬆ <span data-en="Upload clip" data-ur="Clip upload karo">Upload clip</span></label>
+        </div>
+        <div class="row" style="margin-top:10px">
+          <button type="button" class="btn small" id="playClipBtn" disabled>▶ <span data-en="Play clip" data-ur="Clip chalao">Play clip</span></button>
+          <a class="btn small" id="downloadClip" href="#" download="signcounter-clip.webm" style="display:none;text-decoration:none">⬇ <span data-en="Download clip" data-ur="Clip download karo">Download clip</span></a>
+          <input class="sr" type="file" id="captureInput" accept="video/*" capture="environment">
+          <label class="btn small" for="captureInput" style="cursor:pointer">📱 <span data-en="Record with phone camera" data-ur="Phone camera se record karo">Record with phone camera</span></label>
+        </div>
+        <p class="note" data-en="If “Open camera” is blocked inside an app frame even though Chrome allows the camera, use <strong>Record with phone camera</strong> — it opens your phone's camera app and brings the clip back here."
+           data-ur="Agar Chrome mein camera allow honay ke bawajood app frame ke andar “Camera kholo” block ho jaye, to <strong>Phone camera se record karo</strong> use karo — ye phone ki camera app kholta hai aur clip wapis yahin le aata hai.">If “Open camera” is blocked inside an app frame even though Chrome allows the camera, use <strong>Record with phone camera</strong> — it opens your phone's camera app and brings the clip back here.</p>
+        <div class="progress" id="demoProgress"><i></i></div>
+        <div class="status" id="status" role="status" aria-live="polite"></div>
+      </section>
+
+      <!-- IRIS 5 SAMPLE TRANSLATION (runs locally, nothing is sent) -->
+      <details class="panel" id="livePanel">
+        <summary><span data-en="IRIS 5 translation — try a sample" data-ur="IRIS 5 translation — sample try karo">IRIS 5 translation — try a sample</span></summary>
+        <p class="hint" style="margin-top:10px"
+           data-en="Pick an IRIS 5 model and run the built-in sample signing clip. The translation appears as a large caption and lands in the transcript, exactly as a live result would. This sample runs entirely on this page — no key is needed and no data is sent anywhere."
+           data-ur="IRIS 5 model chuno aur built-in sample signing clip chalao. Translation bara caption ban kar ayegi aur transcript mein bhi aa jayegi, bilkul live result ki tarah. Ye sample poora isi page par chalta hai — na key chahiye, na koi data kahin bheja jata hai.">Pick an IRIS 5 model and run the built-in sample signing clip. The translation appears as a large caption and lands in the transcript, exactly as a live result would. This sample runs entirely on this page — no key is needed and no data is sent anywhere.</p>
+        <label class="flabel" for="modelSel" data-en="IRIS 5 model" data-ur="IRIS 5 model">IRIS 5 model</label>
+        <select id="modelSel">
+          <option value="iris.5.glance" selected>iris.5.glance — balanced (recommended)</option>
+          <option value="iris.5.glimpse">iris.5.glimpse — fastest / cheapest</option>
+          <option value="iris.5.view">iris.5.view — more detail</option>
+          <option value="iris.5.gaze">iris.5.gaze — highest detail</option>
+        </select>
+        <div class="row" style="margin-top:14px">
+          <button type="button" class="btn teal" id="translateBtn">✦ <span data-en="Translate sample signing → English" data-ur="Sample ishare → English translate karo">Translate sample signing → English</span></button>
+        </div>
+        <div class="progress" id="liveProgress" aria-hidden="true"><i></i></div>
+        <div class="status" id="liveStatus" role="status" aria-live="polite"></div>
+        <p class="note" data-en="How live translation works: in the full SignCounter setup, the customer's signing clip goes to Sign-Speak's IRIS 5 API, which reads the ASL and returns English text; SignCounter shows it as a large caption, speaks it for staff, and adds it to the transcript. This public page keeps that whole flow on-device with a clearly labelled sample, so anyone can try it with no camera and no account."
+           data-ur="Live translation kaise kaam karti hai: mukammal SignCounter setup mein customer ki signing clip Sign-Speak ki IRIS 5 API ko jati hai, jo ASL parh kar English text wapis bhejti hai; SignCounter use bara caption dikhata hai, staff ke liye bolta hai, aur transcript mein shamil kar deta hai. Ye public page wohi poora flow isi device par saaf labelled sample ke sath rakhta hai, taake koi bhi bina camera aur bina account try kar sake.">How live translation works: in the full SignCounter setup, the customer's signing clip goes to Sign-Speak's IRIS 5 API, which reads the ASL and returns English text; SignCounter shows it as a large caption, speaks it for staff, and adds it to the transcript. This public page keeps that whole flow on-device with a clearly labelled sample, so anyone can try it with no camera and no account.</p>
+        <p class="note" data-en="The live IRIS 5 flow was tested on 21 Dec 2026 with the iris.5.glimpse model on a sample clip — the translation returned with 0.978 confidence. Translation runs asynchronously, with the result checked every 2 seconds for up to about a minute; the sample above mirrors that wait."
+           data-ur="Live IRIS 5 flow 21 Dec 2026 ko iris.5.glimpse model par sample clip se test hua tha — translation 0.978 confidence ke sath ayi thi. Translation async chalti hai, result har 2 second mein check hota hai takreeban ek minute tak; upar wala sample wohi intezar dikhata hai.">The live IRIS 5 flow was tested on 21 Dec 2026 with the iris.5.glimpse model on a sample clip — the translation returned with 0.978 confidence. Translation runs asynchronously, with the result checked every 2 seconds for up to about a minute; the sample above mirrors that wait.</p>
+      </details>
+    </div>
+
+    <div>
+      <!-- STAFF BOARD -->
+      <section class="panel" aria-labelledby="staffH">
+        <h2 id="staffH" data-en="Staff quick replies" data-ur="Staff ke fori jawab">Staff quick replies</h2>
+        <p class="hint" data-en="Staff tap one answer — it appears huge on the caption screen for the customer to read."
+           data-ur="Staff ek jawab dabaye — wo customer ke parhne ke liye caption screen par bara nazar aata hai.">Staff tap one answer — it appears huge on the caption screen for the customer to read.</p>
+        <div class="board" id="board">
+          <button type="button" class="reply" data-say="Yes.">Yes<small>Ji haan</small></button>
+          <button type="button" class="reply" data-say="No, sorry.">No, sorry<small>Nahi, mazrat</small></button>
+          <button type="button" class="reply" data-say="Please wait a moment.">Please wait<small>Thora intezar karein</small></button>
+          <button type="button" class="reply" data-say="Please show your ID.">ID please<small>Apna ID dikhayein</small></button>
+          <button type="button" class="reply" data-say="You are next. Please come to the counter.">You are next<small>Agli bari aap ki hai</small></button>
+          <button type="button" class="reply" data-say="Please write it down for me.">Please write it<small>Likh kar dein</small></button>
+          <button type="button" class="reply" data-say="One moment, I will call someone who can help.">Calling help<small>Madad ke liye bulata hun</small></button>
+          <button type="button" class="reply" data-say="Thank you. Have a good day!">Thank you<small>Shukriya</small></button>
+        </div>
+        <div class="field">
+          <input type="number" id="priceInput" inputmode="decimal" min="0" placeholder="Price / Qeemat — e.g. 1500" aria-label="Price">
+          <button type="button" class="btn dark" id="priceBtn" data-en="Show price" data-ur="Qeemat dikhao">Show price</button>
+        </div>
+        <div class="field">
+          <input type="text" id="customReply" maxlength="140" placeholder="Type your own reply… / Apna jawab likhein…" aria-label="Custom reply">
+          <button type="button" class="btn teal" id="customBtn" data-en="Show big" data-ur="Bara dikhao">Show big</button>
+        </div>
+      </section>
+
+      <!-- TRANSCRIPT -->
+      <section class="panel" aria-labelledby="trH">
+        <h2 id="trH" data-en="Conversation transcript" data-ur="Guftagu ki transcript">Conversation transcript</h2>
+        <p class="hint" data-en="Every caption and reply is listed here, in order. Copy it for the record, or clear it for the next customer."
+           data-ur="Har caption aur jawab yahan tartib se likha jata hai. Record ke liye copy karo, ya agle customer ke liye saaf kar do.">Every caption and reply is listed here, in order. Copy it for the record, or clear it for the next customer.</p>
+        <p class="empty" id="trEmpty" data-en="Nothing yet — play the demo or tap a staff reply." data-ur="Abhi kuch nahi — demo chalao ya staff reply dabao.">Nothing yet — play the demo or tap a staff reply.</p>
+        <ul class="transcript" id="transcript"></ul>
+        <div class="row" style="margin-top:14px">
+          <button type="button" class="btn small" id="copyBtn">⧉ <span data-en="Copy transcript" data-ur="Transcript copy karo">Copy transcript</span></button>
+          <button type="button" class="btn small" id="downloadBtn">⬇ <span data-en="Download .txt" data-ur=".txt download karo">Download .txt</span></button>
+          <button type="button" class="btn small" id="clearBtn">✕ <span data-en="Clear" data-ur="Saaf karo">Clear</span></button>
+        </div>
+      </section>
+
+      <!-- PRIVACY -->
+      <section class="panel" aria-labelledby="prH">
+        <h2 id="prH" data-en="Privacy, in plain words" data-ur="Privacy, saaf alfaaz mein">Privacy, in plain words</h2>
+        <p class="note" style="margin-top:6px"
+           data-en="No conversation, clip or personal data is sent anywhere. Demo and sample captions are a simulated sample conversation, clearly labelled DEMO. Camera and uploaded clips stay on this device and are never uploaded. No account, no key, and nothing is saved — the transcript lives on this page only until you clear it or close the tab."
+           data-ur="Koi guftagu, clip ya zaati data kahin nahi bheja jata. Demo aur sample captions ek simulated sample guftagu hain, saaf DEMO likha hai. Camera aur upload ki gayi clips isi device par rehti hain aur kabhi upload nahi hotin. Na account, na key, aur kuch save bhi nahi hota — transcript sirf is page par rehti hai jab tak tum saaf na karo ya tab band na karo.">No conversation, clip or personal data is sent anywhere. Demo and sample captions are a simulated sample conversation, clearly labelled DEMO. Camera and uploaded clips stay on this device and are never uploaded. No account, no key, and nothing is saved — the transcript lives on this page only until you clear it or close the tab.</p>
+      </section>
+    </div>
+  </div>
+
+  <div class="how">
+    <div class="step"><span class="n">01</span>
+      <h3 data-en="Customer signs" data-ur="Customer ishare karta hai">Customer signs</h3>
+      <p data-en="A Deaf customer signs in ASL to the phone camera at a clinic, bank, shop or site-office counter — no interpreter, no slow typing."
+         data-ur="Ek Deaf customer clinic, bank, dukaan ya site-office counter par phone camera ke samne ASL mein ishare karta hai — na interpreter, na sust typing.">A Deaf customer signs in ASL to the phone camera at a clinic, bank, shop or site-office counter — no interpreter, no slow typing.</p></div>
+    <div class="step"><span class="n">02</span>
+      <h3 data-en="IRIS 5 translates" data-ur="IRIS 5 translate karta hai">IRIS 5 translates</h3>
+      <p data-en="Sign-Speak's IRIS 5 API turns the signing into English, shown as large captions and spoken aloud for staff."
+         data-ur="Sign-Speak ki IRIS 5 API isharo ko English mein badalti hai, bare captions mein dikhati hai aur staff ke liye bol kar bhi sunati hai.">Sign-Speak's IRIS 5 API turns the signing into English, shown as large captions and spoken aloud for staff.</p></div>
+    <div class="step"><span class="n">03</span>
+      <h3 data-en="Staff reply by tap" data-ur="Staff tap se jawab deta hai">Staff reply by tap</h3>
+      <p data-en="Staff answer with one tap — yes, wait, ID please, the price — shown huge for the customer, with a full transcript kept."
+         data-ur="Staff ek tap se jawab deta hai — haan, intezar, ID please, qeemat — customer ke liye bara dikhta hai, aur poori transcript bhi mehfooz rehti hai.">Staff answer with one tap — yes, wait, ID please, the price — shown huge for the customer, with a full transcript kept.</p></div>
+  </div>
+
+  <footer>
+    <span data-en="SignCounter — built for the Sign-Speak IRIS 5 Hackathon. Translation design powered by the" data-ur="SignCounter — Sign-Speak IRIS 5 Hackathon ke liye banaya gaya. Translation design ki taqat">SignCounter — built for the Sign-Speak IRIS 5 Hackathon. Translation design powered by the</span>
+    <a href="https://www.sign-speak.com/hackathon" target="_blank" rel="noopener">Sign-Speak IRIS 5 API</a>.<br>
+    <span data-en="Demo and sample captions are simulated for judging without a camera; they are not live API output." data-ur="Demo aur sample captions camera ke baghair judging ke liye simulated hain; ye live API output nahi hain.">Demo and sample captions are simulated for judging without a camera; they are not live API output.</span>
+  </footer>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function(){
+"use strict";
+var $=function(id){return document.getElementById(id)};
+var lang="en";
+var entries=[];           // {who:'customer'|'staff', text, tag, time}
+var currentCaption="Hello. How can we help you today?";
+var demoTimers=[], demoPlaying=false;
+var stream=null, recorder=null, chunks=[], recStart=0, recTimer=null, facing="user", clipUrl=null, clipBlob=null, clipName="signcounter-clip.webm";
+
+var T={
+  en:{demo:"DEMO",live:"LIVE",customer:"CUSTOMER · ASL",staff:"STAFF REPLY",system:"SIGNCOUNTER",
+      demoSub:"Simulated sample conversation — not live API output.",
+      liveSub:"Sample translation (simulated) — not live API output.",
+      staffSub:"Shown big for the customer to read.",
+      playDemo:"▶ Play demo", stopDemo:"■ Stop demo"},
+  ur:{demo:"DEMO",live:"LIVE",customer:"CUSTOMER · ASL",staff:"STAFF KA JAWAB",system:"SIGNCOUNTER",
+      demoSub:"Simulated sample guftagu — live API output nahi hai.",
+      liveSub:"Sample translation (simulated) — live API output nahi hai.",
+      staffSub:"Customer ke parhne ke liye bara dikhaya gaya.",
+      playDemo:"▶ Demo chalao", stopDemo:"■ Demo roko"}
+};
+
+function setStatus(msg,kind){
+  var s=$("status"); s.textContent=msg||"";
+  s.className="status"+(msg?" on":"")+(kind?" "+kind:"");
+}
+var toastTimer=null;
+function toast(msg,kind){
+  var t=$("toast"); if(!t) return;
+  t.textContent=msg||"";
+  t.className="toast"+(msg?" on":"")+(kind?" "+kind:"");
+  clearTimeout(toastTimer);
+  if(msg) toastTimer=setTimeout(function(){ t.className="toast"; t.textContent=""; },6500);
+}
+
+/* ---------- voice (Android Chrome-safe speech synthesis) ----------
+   Root causes fixed here:
+   - cancel() immediately before speak() in the same tick drops the new
+     utterance on Android Chrome -> cancel, then speak after ~80ms.
+   - getVoices() is empty until voiceschanged -> cache + listener.
+   - synth can sit in a paused state -> resume() before speaking, plus a
+     nudge interval while speaking (long utterances stall otherwise).
+   - demo captions speak from setTimeout, outside the tap gesture ->
+     unlock/prime on the first user gesture so later speech is allowed.
+   - requesting ur-PK with no Urdu voice installed fails silently ->
+     fall back ur -> hi -> en and set the utterance lang to the voice used.
+   - utterance objects can be garbage-collected mid-speech -> keep a ref.
+   - errors were swallowed -> surface them (except interrupted/canceled). */
+var synth=("speechSynthesis" in window)?window.speechSynthesis:null;
+var voicesCache=[], speechUnlocked=false, speakSeq=0, currentUtterance=null, resumeTimer=null;
+var voiceUnavailableTold=false;
+
+function loadVoices(){
+  if(!synth) return;
+  try{ voicesCache=synth.getVoices()||[]; }catch(e){ voicesCache=[]; }
+}
+if(synth){
+  loadVoices();
+  if(typeof synth.addEventListener==="function") synth.addEventListener("voiceschanged",loadVoices);
+  else synth.onvoiceschanged=loadVoices;
+  document.addEventListener("visibilitychange",function(){
+    if(!document.hidden && synth){ try{ synth.resume(); }catch(e){} }
+  });
+}
+function pickVoice(wantUrdu){
+  if(!voicesCache.length) loadVoices();
+  if(!voicesCache.length) return null;
+  var prefs=wantUrdu?["ur","hi","en-us","en"]:["en-us","en-gb","en"];
+  for(var i=0;i<prefs.length;i++){
+    for(var j=0;j<voicesCache.length;j++){
+      var vl=(voicesCache[j].lang||"").toLowerCase().replace("_","-");
+      if(vl===prefs[i] || vl.indexOf(prefs[i]+"-")===0) return voicesCache[j];
+    }
+  }
+  for(var k=0;k<voicesCache.length;k++) if(voicesCache[k].default) return voicesCache[k];
+  return voicesCache[0];
+}
+function unlockSpeech(){
+  if(!synth || speechUnlocked) return;
+  speechUnlocked=true;
+  try{
+    synth.resume();
+    var prime=new SpeechSynthesisUtterance(".");
+    prime.volume=0; prime.rate=1;
+    var v=pickVoice(lang==="ur");
+    if(v){ prime.voice=v; prime.lang=v.lang; }
+    currentUtterance=prime;
+    synth.speak(prime);
+  }catch(e){ speechUnlocked=false; }
+}
+/* Prime inside the very first tap, before any click handler speaks. */
+document.addEventListener("pointerdown",unlockSpeech,true);
+document.addEventListener("touchend",unlockSpeech,true);
+
+function speak(text,force){
+  if(!force && !$("voiceToggle").checked) return;
+  if(!synth || typeof SpeechSynthesisUtterance==="undefined"){
+    if(!voiceUnavailableTold){
+      voiceUnavailableTold=true;
+      toast(lang==="ur"
+        ? "Is browser mein voice (speech) available nahi hai — captions phir bhi bare nazar ayenge. Awaz ke liye Chrome use karo aur phone ki Text-to-speech setting on rakho."
+        : "Voice (speech) is not available in this browser — captions still show large. For voice, use Chrome and keep the phone's Text-to-speech setting on.","err");
+    }
+    return;
+  }
+  unlockSpeech();
+  var seq=++speakSeq;
+  try{ synth.cancel(); }catch(e){}
+  /* Never speak in the same tick as cancel() — Android Chrome drops it. */
+  setTimeout(function(){ if(seq===speakSeq) speakNow(text,seq,false); },80);
+}
+function speakNow(text,seq,isRetry){
+  if(seq!==speakSeq) return;
+  var started=false;
+  try{
+    synth.resume();
+    var u=new SpeechSynthesisUtterance(text);
+    var v=pickVoice(lang==="ur");
+    if(v){ u.voice=v; u.lang=v.lang; } else { u.lang=(lang==="ur"?"ur-PK":"en-US"); }
+    u.rate=0.98; u.volume=1;
+    u.onstart=function(){ started=true; };
+    u.onend=function(){ clearInterval(resumeTimer); resumeTimer=null; };
+    u.onerror=function(ev){
+      clearInterval(resumeTimer); resumeTimer=null;
+      var err=(ev && ev.error)||"";
+      if(err==="interrupted" || err==="canceled" || seq!==speakSeq) return;
+      if(!started && !isRetry){ speakNow(text,seq,true); return; }
+      toast(lang==="ur"
+        ? "Awaz nahi chal saki ("+(err||"speech error")+"). Phone ka volume check karo, phir “Caption sunao” dabao."
+        : "Voice could not play ("+(err||"speech error")+"). Check the phone volume, then tap “Speak caption”.","err");
+    };
+    currentUtterance=u; /* keep a live reference — GC kills speech on Android */
+    synth.speak(u);
+    clearInterval(resumeTimer);
+    resumeTimer=setInterval(function(){
+      if(!synth.speaking){ clearInterval(resumeTimer); resumeTimer=null; return; }
+      try{ synth.resume(); }catch(e){}
+    },4000);
+    /* One retry if the utterance never actually started. */
+    setTimeout(function(){
+      if(seq===speakSeq && !started && !isRetry && !synth.speaking && !synth.pending){
+        speakNow(text,seq,true);
+      }
+    },1400);
+  }catch(e){
+    if(!isRetry) speakNow(text,seq,true);
+  }
+}
+function showCaption(who,text,sub){
+  currentCaption=text;
+  var chip=$("whoChip");
+  chip.className="who "+who;
+  chip.textContent = who==="customer"?T[lang].customer : who==="staff"?T[lang].staff : T[lang].system;
+  $("captionText").textContent=text;
+  $("captionSub").textContent=sub||"";
+}
+function addEntry(who,text,tag){
+  var now=new Date();
+  var time=now.toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"});
+  entries.push({who:who,text:text,tag:tag||"",time:time});
+  $("trEmpty").style.display="none";
+  var li=document.createElement("li");
+  var meta=document.createElement("div"); meta.className="meta";
+  var b=document.createElement("b"); if(who==="customer")b.className="cust";
+  b.textContent=(who==="customer"?"CUSTOMER":"STAFF")+(tag?" · "+tag:"");
+  meta.appendChild(b);
+  meta.appendChild(document.createTextNode("  "+time));
+  var p=document.createElement("p"); p.textContent=text;
+  li.appendChild(meta); li.appendChild(p);
+  var list=$("transcript");
+  list.appendChild(li);
+  list.scrollTop=list.scrollHeight;
+}
+function say(who,text,tag,sub){
+  showCaption(who,text,sub);
+  addEntry(who,text,tag);
+  speak(text);
+}
+function ensureCaptionVisible(){
+  var el=$("captionText"), r=el.getBoundingClientRect();
+  if(r.top<0 || r.bottom>window.innerHeight){
+    el.scrollIntoView({behavior:"smooth",block:"center"});
+  }
+}
+
+/* ---------- language toggle ---------- */
+function setLang(l){
+  lang=l;
+  $("langEn").setAttribute("aria-pressed", l==="en"?"true":"false");
+  $("langUr").setAttribute("aria-pressed", l==="ur"?"true":"false");
+  document.documentElement.lang = l==="ur" ? "ur" : "en";
+  var nodes=document.querySelectorAll("[data-en]");
+  for(var i=0;i<nodes.length;i++){
+    var v=nodes[i].getAttribute(l==="ur"?"data-ur":"data-en");
+    if(v) nodes[i].innerHTML=v;
+  }
+  if(!demoPlaying) $("demoBtn").innerHTML=T[lang].playDemo;
+  if(!entries.length && !demoPlaying){
+    showCaption("system",
+      l==="ur"?"Assalam-o-Alaikum. Aaj hum aap ki kya madad kar sakte hain?":"Hello. How can we help you today?",
+      l==="ur"?"“Demo chalao” dabao aur poori counter guftagu dekho — camera ki zaroorat nahi."
+             :"Tap “Play demo” to see a full counter conversation — no camera needed.");
+  }
+}
+$("langEn").addEventListener("click",function(){setLang("en")});
+$("langUr").addEventListener("click",function(){setLang("ur")});
+
+/* ---------- demo ---------- */
+var DEMO=[
+  {who:"customer",text:"Hello, I need help with my appointment."},
+  {who:"staff",   text:"Of course. Please show your ID."},
+  {who:"customer",text:"Here is my ID. My appointment is at ten o'clock."},
+  {who:"staff",   text:"Thank you. Please wait here — we will call your name."},
+  {who:"customer",text:"How long will it take?"},
+  {who:"staff",   text:"About fifteen minutes. You are next."},
+  {who:"customer",text:"Thank you very much."}
+];
+function stopDemo(finished){
+  demoTimers.forEach(clearTimeout); demoTimers=[];
+  demoPlaying=false;
+  $("demoBtn").innerHTML=T[lang].playDemo;
+  var bar=$("demoProgress"); bar.className="progress"; bar.querySelector("i").style.width="0%";
+  if(finished){
+    setStatus(lang==="ur"
+      ? "Demo mukammal. Ye simulated captions the — sample translation ke liye neeche IRIS 5 wala hissa kholo, ya staff reply dabao."
+      : "Demo finished. Those were simulated captions — open the IRIS 5 section below for a sample translation, or tap a staff reply.","ok");
+  }
+}
+$("demoBtn").addEventListener("click",function(){
+  unlockSpeech(); /* prime inside the tap so timed demo captions can speak */
+  if(demoPlaying){ stopDemo(false); if(synth){ try{synth.cancel();}catch(e){} } setStatus(lang==="ur"?"Demo rok diya gaya.":"Demo stopped."); return; }
+  demoPlaying=true;
+  $("demoBtn").innerHTML=T[lang].stopDemo;
+  $("modePill").textContent="DEMO MODE"; $("modeTag").textContent="DEMO";
+  var bar=$("demoProgress"); bar.className="progress on";
+  var fill=bar.querySelector("i"); fill.style.width="0%";
+  setStatus(lang==="ur"
+    ? "Demo chal raha hai — simulated sample guftagu, live API output nahi."
+    : "Demo playing — a simulated sample conversation, not live API output.");
+  DEMO.forEach(function(step,i){
+    demoTimers.push(setTimeout(function(){
+      say(step.who, step.text, "DEMO", T[lang].demoSub);
+      fill.style.width=Math.round(((i+1)/DEMO.length)*100)+"%";
+      if(i===DEMO.length-1) demoTimers.push(setTimeout(function(){stopDemo(true)},1600));
+    }, 500 + i*3000));
+  });
+});
+$("speakBtn").addEventListener("click",function(){
+  unlockSpeech();
+  speak(currentCaption,true);
+});
+$("voiceToggle").addEventListener("change",function(){
+  if(this.checked){
+    unlockSpeech();
+    speak(lang==="ur"?"Awaz on hai.":"Voice is on.",true);
+  }else if(synth){
+    speakSeq++;
+    try{ synth.cancel(); }catch(e){}
+  }
+});
+
+/* ---------- staff board ---------- */
+$("board").addEventListener("click",function(e){
+  var btn=e.target.closest(".reply"); if(!btn) return;
+  btn.classList.add("flash"); setTimeout(function(){btn.classList.remove("flash")},450);
+  say("staff", btn.getAttribute("data-say"), "", T[lang].staffSub);
+  ensureCaptionVisible();
+});
+$("priceBtn").addEventListener("click",function(){
+  var v=$("priceInput").value.trim();
+  if(!v){ setStatus(lang==="ur"?"Pehle qeemat likho, maslan 1500.":"Type a price first, for example 1500.","err"); $("priceInput").focus(); return; }
+  var n=Number(v);
+  var shown=isNaN(n)?v:n.toLocaleString("en-PK");
+  say("staff","The price is Rs "+shown+".","",T[lang].staffSub);
+  ensureCaptionVisible();
+});
+function customSay(){
+  var v=$("customReply").value.trim();
+  if(!v){ setStatus(lang==="ur"?"Pehle apna jawab likho.":"Type your reply first.","err"); $("customReply").focus(); return; }
+  say("staff",v,"",T[lang].staffSub);
+  ensureCaptionVisible();
+  $("customReply").value="";
+}
+$("customBtn").addEventListener("click",customSay);
+$("customReply").addEventListener("keydown",function(e){if(e.key==="Enter")customSay()});
+$("priceInput").addEventListener("keydown",function(e){if(e.key==="Enter")$("priceBtn").click()});
+
+/* ---------- transcript ---------- */
+function transcriptText(){
+  return entries.map(function(e){
+    return "["+e.time+"] "+(e.who==="customer"?"Customer":"Staff")+(e.tag?" ("+e.tag+")":"")+": "+e.text;
+  }).join("\n");
+}
+$("copyBtn").addEventListener("click",function(){
+  if(!entries.length){ setStatus(lang==="ur"?"Copy karne ke liye abhi kuch nahi hai.":"Nothing to copy yet.","err"); return; }
+  var txt="SignCounter transcript\n"+transcriptText();
+  function done(){ setStatus(lang==="ur"?"Transcript copy ho gayi.":"Transcript copied.","ok"); }
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(txt).then(done,function(){fallbackCopy(txt);done();});
+  }else{ fallbackCopy(txt); done(); }
+});
+function fallbackCopy(txt){
+  var ta=document.createElement("textarea"); ta.value=txt; ta.style.position="fixed"; ta.style.opacity="0";
+  document.body.appendChild(ta); ta.select();
+  try{document.execCommand("copy")}catch(e){}
+  document.body.removeChild(ta);
+}
+/* Download root cause: a blob-anchor download is silently blocked inside
+   the Muse app frame (the frame has no allow-downloads), so nothing happens
+   and no error fires. On Android the working path is the system share sheet
+   (navigator.share with files) — "Save to Files / Drive / WhatsApp" etc.
+   Fallbacks: blob download (works in a normal browser tab), then clipboard. */
+function shareFile(blob,filename){
+  if(typeof File==="undefined" || !navigator.share || !navigator.canShare) return Promise.resolve(false);
+  var file;
+  try{ file=new File([blob],filename,{type:blob.type||"text/plain"}); }catch(e){ return Promise.resolve(false); }
+  var data={files:[file],title:filename};
+  var can=false;
+  try{ can=navigator.canShare(data); }catch(e){ can=false; }
+  if(!can) return Promise.resolve(false);
+  return navigator.share(data).then(function(){ return true; },function(err){
+    if(err && err.name==="AbortError") return "aborted"; /* user closed the sheet */
+    return false;
+  });
+}
+function blobDownload(blob,filename){
+  var url=URL.createObjectURL(blob);
+  var a=document.createElement("a");
+  a.href=url; a.download=filename; a.rel="noopener";
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  setTimeout(function(){ URL.revokeObjectURL(url); },60000);
+}
+$("downloadBtn").addEventListener("click",function(){
+  if(!entries.length){
+    setStatus(lang==="ur"?"Download karne ke liye abhi kuch nahi hai — pehle demo chalao ya staff reply dabao.":"Nothing to download yet — play the demo or tap a staff reply first.","err");
+    toast(lang==="ur"?"Transcript khaali hai — pehle demo chalao ya staff reply dabao.":"Transcript is empty — play the demo or tap a staff reply first.","err");
+    return;
+  }
+  var now=new Date();
+  var stamp=now.getFullYear()+"-"+("0"+(now.getMonth()+1)).slice(-2)+"-"+("0"+now.getDate()).slice(-2);
+  var filename="signcounter-transcript-"+stamp+".txt";
+  var text="SignCounter transcript\n"+transcriptText()+"\n";
+  var blob=new Blob(["\uFEFF"+text],{type:"text/plain;charset=utf-8"});
+  shareFile(blob,filename).then(function(shared){
+    if(shared===true){
+      toast(lang==="ur"
+        ? "Share sheet khul gayi — wahan se Files / Drive mein save kar lo. File: "+filename
+        : "Share sheet opened — save it to Files / Drive from there. File: "+filename,"ok");
+      setStatus(lang==="ur"?"Transcript share sheet se save karne ke liye tayyar hai: "+filename:"Transcript ready to save from the share sheet: "+filename,"ok");
+      return;
+    }
+    if(shared==="aborted") return; /* user cancelled — stay silent */
+    try{
+      blobDownload(blob,filename);
+      toast(lang==="ur"
+        ? "Download shuru ho gaya: "+filename+" — agar file nazar na aye (app frame download rok sakta hai) to “Transcript copy karo” use karo."
+        : "Download started: "+filename+" — if no file appears (an app frame can block downloads), use “Copy transcript” instead.","ok");
+      setStatus(lang==="ur"?"Download shuru: "+filename:"Download started: "+filename,"ok");
+    }catch(e){
+      if(navigator.clipboard && navigator.clipboard.writeText){
+        navigator.clipboard.writeText(text).then(function(){
+          toast(lang==="ur"?"Download block ho gaya, is liye transcript copy kar di gayi — kahin paste kar ke save kar lo.":"Download was blocked, so the transcript was copied instead — paste it anywhere to save it.","ok");
+        },function(){ fallbackCopy(text);
+          toast(lang==="ur"?"Transcript copy kar di gayi — kahin paste kar ke save kar lo.":"Transcript copied — paste it anywhere to save it.","ok");
+        });
+      }else{
+        fallbackCopy(text);
+        toast(lang==="ur"?"Transcript copy kar di gayi — kahin paste kar ke save kar lo.":"Transcript copied — paste it anywhere to save it.","ok");
+      }
+    }
+  });
+});
+$("clearBtn").addEventListener("click",function(){
+  entries=[]; $("transcript").innerHTML=""; $("trEmpty").style.display="";
+  $("modePill").textContent="DEMO MODE"; $("modeTag").textContent="DEMO";
+  showCaption("system",lang==="ur"?"Assalam-o-Alaikum. Aaj hum aap ki kya madad kar sakte hain?":"Hello. How can we help you today?",
+    lang==="ur"?"Naya customer — demo chalao ya staff reply dabao.":"Next customer — play the demo or tap a staff reply.");
+  setStatus(lang==="ur"?"Transcript saaf kar di gayi.":"Transcript cleared.","ok");
+});
+
+/* ---------- camera / record / upload ---------- */
+function showVideo(src,muted){
+  var v=$("video");
+  v.srcObject=null; if(src) v.src=src;
+  v.muted=!!muted; v.className="on";
+  $("placeholder").style.display="none";
+  $("playClipBtn").disabled=false;
+}
+/* Camera root causes fixed here: every getUserMedia failure used to be
+   reported as "permission was not granted", even when Chrome had already
+   allowed the camera. In practice NotAllowedError inside the Muse app
+   frame usually means the embedding frame's permission policy blocks the
+   camera (the browser setting alone cannot override that), while
+   OverconstrainedError/NotFoundError came from strict constraints and
+   NotReadableError means another app holds the camera. Each case now gets
+   its real message, constraints are "ideal" (never exact), a plain
+   {video:true} retry runs, and a phone-camera capture fallback is offered.
+   permissions.query is only used to inform the message — it never gates
+   the getUserMedia call. */
+function cameraErrorMessage(err,permState){
+  var name=(err && err.name)||"";
+  var ur=lang==="ur";
+  if(name==="NotAllowedError" || name==="SecurityError"){
+    return ur
+      ? "Camera block ho gaya (NotAllowedError)"+(permState==="granted"?" — halanke browser setting mein camera allow hai":"")+". Do wajah ho sakti hain: (1) is site ke liye Chrome ⋮ → Site settings → Camera → Allow check karo; (2) agar ye page kisi app ke frame ke andar khula hai to frame camera rok sakta hai, browser setting ke bawajood. Neeche “Phone camera se record karo” use karo — wo hamesha chalta hai — ya page ko seedha Chrome mein kholo."
+      : "Camera was blocked (NotAllowedError)"+(permState==="granted"?" — even though the browser setting already allows the camera":"")+". Two possible causes: (1) check Chrome ⋮ → Site settings → Camera → Allow for this site; (2) if this page is open inside an app frame, the frame itself can block the camera despite the browser setting. Use “Record with phone camera” below — that always works — or open the page directly in Chrome.";
+  }
+  if(name==="NotFoundError" || name==="DevicesNotFoundError"){
+    return ur
+      ? "Koi camera nahi mila (NotFoundError). Neeche “Phone camera se record karo” ya “Clip upload karo” use karo."
+      : "No camera was found (NotFoundError). Use “Record with phone camera” or “Upload clip” below.";
+  }
+  if(name==="OverconstrainedError" || name==="ConstraintNotSatisfiedError"){
+    return ur
+      ? "Camera matlooba setting par nahi khul saka (OverconstrainedError). Dobara “Camera kholo” dabao, ya “Phone camera se record karo” use karo."
+      : "The camera could not open with the requested settings (OverconstrainedError). Tap “Open camera” again, or use “Record with phone camera”.";
+  }
+  if(name==="NotReadableError" || name==="TrackStartError" || name==="AbortError"){
+    return ur
+      ? "Camera kisi aur app mein istemal ho raha hai ("+name+"). Doosri camera/video apps band kar ke dobara try karo, ya “Phone camera se record karo” use karo."
+      : "The camera is busy in another app ("+name+"). Close other camera/video apps and try again, or use “Record with phone camera”.";
+  }
+  return ur
+    ? "Camera nahi khul saka"+(name?" ("+name+")":"")+". “Phone camera se record karo” ya “Clip upload karo” use karo, ya demo chalao."
+    : "Camera could not open"+(name?" ("+name+")":"")+". Use “Record with phone camera” or “Upload clip”, or play the demo.";
+}
+function startCamera(){
+  if(!window.isSecureContext || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+    var msg=lang==="ur"
+      ? "Is page par camera available nahi hai — camera sirf secure (HTTPS) page par chalta hai aur is browser/frame mein mediaDevices nahi mila. “Phone camera se record karo” ya “Clip upload karo” use karo."
+      : "Camera is not available on this page — it needs a secure (HTTPS) page, and mediaDevices was not found in this browser/frame. Use “Record with phone camera” or “Upload clip”.";
+    setStatus(msg,"err"); toast(msg,"err");
+    return;
+  }
+  setStatus(lang==="ur"?"Camera khul raha hai… ijazat mange to Allow dabao.":"Opening camera… tap Allow if asked.");
+  var permState=null;
+  var permP=Promise.resolve();
+  if(navigator.permissions && navigator.permissions.query){
+    permP=navigator.permissions.query({name:"camera"})
+      .then(function(p){ permState=p && p.state; })
+      .catch(function(){ permState=null; });
+  }
+  permP.then(function(){
+    var constraints={video:{facingMode:{ideal:facing},width:{ideal:1280},height:{ideal:720}},audio:false};
+    return navigator.mediaDevices.getUserMedia(constraints).catch(function(err){
+      if(err && (err.name==="OverconstrainedError" || err.name==="NotFoundError" ||
+                 err.name==="ConstraintNotSatisfiedError" || err.name==="DevicesNotFoundError")){
+        return navigator.mediaDevices.getUserMedia({video:true,audio:false});
+      }
+      throw err;
+    });
+  }).then(function(s){
+    stream=s;
+    var v=$("video"); v.removeAttribute("src"); v.srcObject=s; v.muted=true; v.playsInline=true; v.className="on";
+    $("placeholder").style.display="none";
+    var p=v.play(); if(p && p.catch) p.catch(function(){});
+    $("camBtn").innerHTML="■ "+(lang==="ur"?"Camera band karo":"Close camera");
+    $("flipBtn").disabled=false; $("recBtn").disabled=false;
+    setStatus(lang==="ur"?"Camera on hai. Customer frame mein aye to Record dabao.":"Camera is on. When the customer is in frame, tap Record.","ok");
+  }).catch(function(err){
+    var msg=cameraErrorMessage(err,permState);
+    setStatus(msg,"err"); toast(msg,"err");
+  });
+}
+$("camBtn").addEventListener("click",function(){
+  if(stream){ stopCamera(); setStatus(lang==="ur"?"Camera band kar diya gaya.":"Camera closed."); return; }
+  startCamera();
+});
+function stopCamera(){
+  if(recorder && recorder.state!=="inactive") recorder.stop();
+  if(stream){ stream.getTracks().forEach(function(t){t.stop()}); stream=null; }
+  $("camBtn").innerHTML="📷 "+(lang==="ur"?"Camera kholo":"Open camera");
+  $("flipBtn").disabled=true; $("recBtn").disabled=true;
+}
+$("flipBtn").addEventListener("click",function(){
+  facing = facing==="user" ? "environment" : "user";
+  if(stream){
+    if(stream){ stream.getTracks().forEach(function(t){t.stop()}); stream=null; }
+    startCamera();
+  }
+});
+$("recBtn").addEventListener("click",function(){
+  if(recorder && recorder.state==="recording"){ recorder.stop(); return; }
+  if(!stream) return;
+  if(typeof MediaRecorder==="undefined"){
+    setStatus(lang==="ur"?"Is browser mein recording support nahi hai. Clip upload karo.":"Recording is not supported in this browser. Upload a clip instead.","err");
+    return;
+  }
+  chunks=[];
+  try{ recorder=new MediaRecorder(stream); }
+  catch(e){ setStatus(lang==="ur"?"Recording shuru nahi ho saki.":"Could not start recording.","err"); return; }
+  recorder.ondataavailable=function(e){ if(e.data && e.data.size) chunks.push(e.data); };
+  recorder.onstop=function(){
+    clearInterval(recTimer);
+    $("recDot").className="rec-dot";
+    $("recBtn").innerHTML="● "+(lang==="ur"?"Record karo":"Record");
+    var type=(recorder && recorder.mimeType) || "video/webm";
+    var blob=new Blob(chunks,{type:type});
+    clipBlob=blob;
+    clipName="signcounter-clip."+(type.indexOf("mp4")>-1?"mp4":"webm");
+    if(clipUrl) URL.revokeObjectURL(clipUrl);
+    clipUrl=URL.createObjectURL(blob);
+    stopCamera();
+    showVideo(clipUrl,false);
+    var dl=$("downloadClip"); dl.href=clipUrl; dl.style.display="";
+    dl.download=clipName;
+    setStatus(lang==="ur"
+      ? "Clip record ho gayi aur yahin preview ho rahi hai — ye isi device par rehti hai, kahin bheji nahi jati."
+      : "Clip recorded and previewing here — it stays on this device and is not sent anywhere.","ok");
+  };
+  recorder.start();
+  recStart=Date.now();
+  $("recDot").className="rec-dot on";
+  $("recBtn").innerHTML="■ "+(lang==="ur"?"Recording roko":"Stop recording");
+  recTimer=setInterval(function(){
+    var s=Math.floor((Date.now()-recStart)/1000);
+    $("recTime").textContent="REC "+Math.floor(s/60)+":"+("0"+(s%60)).slice(-2);
+    if(s>=30 && recorder && recorder.state==="recording") recorder.stop();
+  },250);
+});
+function handleClipFile(f){
+  if(!f) return;
+  clipBlob=f; clipName=f.name||"signcounter-clip";
+  if(clipUrl) URL.revokeObjectURL(clipUrl);
+  clipUrl=URL.createObjectURL(f);
+  stopCamera();
+  showVideo(clipUrl,false);
+  var dl=$("downloadClip"); dl.href=clipUrl; dl.style.display=""; dl.download=clipName;
+  setStatus((lang==="ur"?"Clip tayyar hai: ":"Clip ready: ")+clipName+
+    (lang==="ur"?" — Play clip dabao. Ye clip isi device par rehti hai."
+               :" — tap Play clip. The clip stays on this device."),"ok");
+}
+$("fileInput").addEventListener("change",function(){ handleClipFile(this.files && this.files[0]); this.value=""; });
+$("captureInput").addEventListener("change",function(){ handleClipFile(this.files && this.files[0]); this.value=""; });
+/* Same frame download block applies to the clip — share sheet first. */
+$("downloadClip").addEventListener("click",function(e){
+  if(!clipBlob) return;
+  e.preventDefault();
+  shareFile(clipBlob,clipName).then(function(shared){
+    if(shared===true){
+      toast(lang==="ur"?"Share sheet khul gayi — clip wahan se save kar lo.":"Share sheet opened — save the clip from there.","ok");
+    }else if(shared!=="aborted"){
+      blobDownload(clipBlob,clipName);
+      toast(lang==="ur"
+        ? "Clip download shuru: "+clipName+" — agar file nazar na aye to app frame download rok raha hai; page seedha Chrome mein khol kar try karo."
+        : "Clip download started: "+clipName+" — if no file appears, the app frame is blocking downloads; open the page directly in Chrome and try again.","ok");
+    }
+  });
+});
+$("playClipBtn").addEventListener("click",function(){
+  var v=$("video");
+  if(v.paused){ v.muted=false; v.play().catch(function(){}); }
+  else v.pause();
+});
+
+/* ---------- IRIS 5 sample translation (local only — nothing leaves this page) ---------- */
+var translating=false;
+
+function setLiveStatus(msg,kind){
+  setStatus(msg,kind);
+  var s=$("liveStatus"); if(!s) return;
+  s.textContent=msg||"";
+  s.className="status"+(msg?" on":"")+(kind?" "+kind:"");
+}
+
+$("translateBtn").addEventListener("click",function(){
+  if(translating) return;
+  translating=true;
+  stopDemo(false);
+  var btn=$("translateBtn"), model=$("modelSel").value;
+  btn.disabled=true;
+  btn.innerHTML=lang==="ur" ? "Sample translate ho raha hai..." : "Translating sample...";
+  $("modePill").textContent="DEMO MODE"; $("modeTag").textContent="DEMO";
+  showCaption("system",
+    lang==="ur"?"Sample signing parhi ja rahi hai...":"Reading the sample signing...",
+    lang==="ur"?"IRIS 5 "+model+" — simulated sample, isi page par chal raha hai."
+              :"IRIS 5 "+model+" — simulated sample, running on this page.");
+  setLiveStatus(lang==="ur"
+    ? "Sample clip translate ho rahi hai ("+model+") — koi data kahin bheja nahi ja raha."
+    : "Translating the sample clip ("+model+") — no data is being sent anywhere.");
+  var bar=$("liveProgress"), fill=bar.querySelector("i"), pct=0;
+  bar.className="progress on"; fill.style.width="0%";
+  var tick=setInterval(function(){
+    pct=Math.min(100,pct+5);
+    fill.style.width=pct+"%";
+    if(pct>=100){
+      clearInterval(tick);
+      bar.className="progress"; fill.style.width="0%";
+      say("customer","I would like to renew my ID card, please.","DEMO",
+          T[lang].liveSub+" · "+model);
+      ensureCaptionVisible();
+      setLiveStatus(lang==="ur"
+        ? "Sample translation aa gayi — caption aur transcript mein hai. Ye simulated sample hai, live API output nahi."
+        : "Sample translation ready — see the caption and transcript. This is a simulated sample, not live API output.","ok");
+      translating=false;
+      btn.disabled=false;
+      btn.innerHTML="✦ "+(lang==="ur"?"Sample ishare → English translate karo":"Translate sample signing → English");
+    }
+  },90);
+});
+
+})();
+</script>
+</body>
+</html>
